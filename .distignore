@@ -1,0 +1,13 @@
+/.git
+/.github
+/.wordpress-org
+/.distignore
+/.gitignore
+/.DS_Store
+/README.md
+/node_modules
+/vendor
+/tests
+/.env
+*.zip
+/languages/*-readme-*.po

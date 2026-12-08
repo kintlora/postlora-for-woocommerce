@@ -1,0 +1,208 @@
+#postlora-widget-root {
+  --pl-bg: #ffffff;
+  --pl-surface: #f8fafc;
+  --pl-ink: #0f172a;
+  --pl-muted: #475569;
+  --pl-border: #e2e8f0;
+  --pl-accent: #143e31;
+  --pl-accent-fg: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  position: fixed;
+  right: 20px;
+  bottom: var(--pl-bottom-offset, 20px);
+  z-index: 9998;
+}
+
+.pl-launcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--pl-accent);
+  color: var(--pl-accent-fg);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.18);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.pl-launcher:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.pl-panel {
+  width: min(380px, calc(100vw - 24px));
+  height: min(560px, calc(100vh - 96px));
+  background: var(--pl-bg);
+  color: var(--pl-ink);
+  border: 1px solid var(--pl-border);
+  border-radius: 14px;
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.2);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pl-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: var(--pl-accent);
+  color: var(--pl-accent-fg);
+}
+
+.pl-header-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pl-header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.pl-header-btn {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: transparent;
+  color: var(--pl-accent-fg);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.pl-disclosure {
+  background: #f1f5f9;
+  color: var(--pl-muted);
+  font-size: 11px;
+  line-height: 1.45;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--pl-border);
+}
+
+.pl-messages {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pl-msg {
+  max-width: 88%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.pl-msg-bot {
+  align-self: flex-start;
+  background: var(--pl-surface);
+  border: 1px solid var(--pl-border);
+}
+
+.pl-msg-user {
+  align-self: flex-end;
+  background: var(--pl-accent);
+  color: var(--pl-accent-fg);
+}
+
+.pl-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.pl-quick-chip {
+  appearance: none;
+  border: 1px solid var(--pl-border);
+  background: #ffffff;
+  color: var(--pl-ink);
+  border-radius: 9999px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.pl-quick-chip:hover {
+  border-color: var(--pl-accent);
+  background: var(--pl-accent);
+  color: var(--pl-accent-fg);
+}
+
+.pl-card {
+  border: 1px solid var(--pl-border);
+  border-radius: 10px;
+  background: #ffffff;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.pl-card h4 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.pl-card input,
+.pl-card textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--pl-border);
+  border-radius: 6px;
+  padding: 7px 9px;
+  font-size: 13px;
+}
+
+.pl-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 7px;
+  border: 0;
+  background: var(--pl-accent);
+  color: var(--pl-accent-fg);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.pl-btn-secondary {
+  background: #e2e8f0;
+  color: var(--pl-ink);
+}
+
+.pl-input-row {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid var(--pl-border);
+  background: var(--pl-bg);
+}
+
+.pl-input-row input {
+  flex: 1 1 auto;
+  border: 1px solid var(--pl-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13.5px;
+}
