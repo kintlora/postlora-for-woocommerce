@@ -49,6 +49,12 @@ class Postlora_Admin_Settings {
 		update_option( 'postlora_enable_credit', '' !== $post_str( 'postlora_enable_credit' ) ? 1 : 0 );
 
 		// BYOM Cloud API settings (key stays strictly in merchant WP database, encrypted at rest).
+		$presets       = Postlora_Local_LLM::get_byom_presets();
+		$byom_provider = sanitize_key( $post_str( 'postlora_byom_provider', 'openai' ) );
+		if ( ! isset( $presets[ $byom_provider ] ) ) {
+			$byom_provider = 'openai';
+		}
+		update_option( 'postlora_byom_provider', $byom_provider );
 		update_option( 'postlora_byom_base_url', esc_url_raw( $post_str( 'postlora_byom_base_url' ) ) );
 		update_option( 'postlora_byom_model', sanitize_text_field( $post_str( 'postlora_byom_model' ) ) );
 		$new_byom_key = sanitize_text_field( $post_str( 'postlora_byom_api_key' ) );
@@ -160,6 +166,13 @@ class Postlora_Admin_Settings {
 		}
 
 		$mode             = (string) get_option( 'postlora_ai_mode', 'byom_cloud' );
+		$byom_presets     = Postlora_Local_LLM::get_byom_presets();
+		$byom_base_url    = (string) get_option( 'postlora_byom_base_url', 'https://api.openai.com/v1' );
+		$byom_provider    = (string) get_option( 'postlora_byom_provider', '' );
+		if ( '' === $byom_provider || ! isset( $byom_presets[ $byom_provider ] ) ) {
+			$byom_provider = Postlora_Local_LLM::infer_byom_provider( $byom_base_url );
+		}
+		$byom_is_anth     = Postlora_Local_LLM::is_anthropic_request( $byom_provider, $byom_base_url );
 		$kintlora_active  = Postlora_Orders::is_kintlora_active();
 		$fluent_active    = Postlora_REST_API::is_fluent_support_active();
 		$stats            = Postlora_Audit::get_30d_stats();
@@ -237,7 +250,7 @@ class Postlora_Admin_Settings {
 								<label style="display:block;margin-bottom:8px;">
 									<input type="radio" name="postlora_ai_mode" value="byom_cloud" <?php checked( $mode, 'byom_cloud' ); ?>>
 									<strong><?php esc_html_e( 'Free — Bring Your Own Cloud API (BYOM · $0)', 'postlora-for-woocommerce' ); ?></strong>
-									<span class="description"><?php esc_html_e( 'Runs directly from your WordPress server to your OpenAI / Mistral EU / OpenRouter / Gemini API. Zero data sent to Kintlora.', 'postlora-for-woocommerce' ); ?></span>
+									<span class="description"><?php esc_html_e( 'Runs directly from your WordPress server to OpenAI, Anthropic (Claude), Google Gemini, Mistral EU, OpenRouter, DeepSeek, Groq, or any OpenAI-compatible API. Zero data sent to Kintlora.', 'postlora-for-woocommerce' ); ?></span>
 								</label>
 								<label style="display:block;margin-bottom:8px;">
 									<input type="radio" name="postlora_ai_mode" value="self_hosted" <?php checked( $mode, 'self_hosted' ); ?>>
@@ -254,17 +267,33 @@ class Postlora_Admin_Settings {
 					</tr>
 
 					<tr data-postlora-mode-row="byom_cloud"<?php echo 'byom_cloud' === $mode ? '' : ' style="display:none;"'; ?>>
-						<th scope="row"><?php esc_html_e( 'BYOM Cloud Endpoint & Model', 'postlora-for-woocommerce' ); ?></th>
+						<th scope="row"><?php esc_html_e( 'BYOM Cloud Provider & Model', 'postlora-for-woocommerce' ); ?></th>
 						<td>
-							<input type="url" name="postlora_byom_base_url" value="<?php echo esc_attr( (string) get_option( 'postlora_byom_base_url', 'https://api.openai.com/v1' ) ); ?>" class="regular-text" placeholder="https://api.openai.com/v1 or https://api.mistral.ai/v1">
-							<p class="description"><?php esc_html_e( 'OpenAI-compatible Base URL (e.g. OpenAI, Mistral EU, OpenRouter, DeepSeek, Groq).', 'postlora-for-woocommerce' ); ?></p>
-							<input type="text" name="postlora_byom_model" value="<?php echo esc_attr( (string) get_option( 'postlora_byom_model', 'gpt-4o-mini' ) ); ?>" class="regular-text" style="margin-top:6px;" placeholder="gpt-4o-mini / mistral-small-latest">
+							<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px;">
+								<select id="postlora-byom-provider" name="postlora_byom_provider" class="regular-text">
+									<?php foreach ( $byom_presets as $preset_key => $preset ) : ?>
+										<option value="<?php echo esc_attr( $preset_key ); ?>" <?php selected( $byom_provider, $preset_key ); ?>><?php echo esc_html( $preset['label'] ); ?></option>
+									<?php endforeach; ?>
+								</select>
+								<span id="postlora-byom-protocol-badge" style="display:inline-block;padding:3px 8px;border-radius:4px;font-size:12px;font-weight:500;background:#eef2ff;color:#3730a3;">
+									<?php
+									echo esc_html(
+										$byom_is_anth
+											? __( 'Protocol: Native Anthropic Messages API (/v1/messages)', 'postlora-for-woocommerce' )
+											: __( 'Protocol: OpenAI-Compatible (/chat/completions)', 'postlora-for-woocommerce' )
+									);
+									?>
+								</span>
+							</div>
+							<input type="url" id="postlora-byom-base-url" name="postlora_byom_base_url" value="<?php echo esc_attr( $byom_base_url ); ?>" class="regular-text" placeholder="https://api.openai.com/v1">
+							<p class="description"><?php esc_html_e( 'Auto-filled from Provider Preset above (editable for custom gateways/proxies). Gemini URLs without /openai are normalized automatically.', 'postlora-for-woocommerce' ); ?></p>
+							<input type="text" id="postlora-byom-model" name="postlora_byom_model" value="<?php echo esc_attr( (string) get_option( 'postlora_byom_model', 'gpt-4o-mini' ) ); ?>" class="regular-text" style="margin-top:6px;" placeholder="gpt-4o-mini / claude-haiku-4-5 / gemini-2.5-flash">
 							<br>
 							<input type="password" name="postlora_byom_api_key" value="" class="regular-text" style="margin-top:6px;" placeholder="<?php echo $has_byom_key ? esc_attr__( 'Saved (leave blank to keep)', 'postlora-for-woocommerce' ) : esc_attr__( 'Paste your API key', 'postlora-for-woocommerce' ); ?>" autocomplete="new-password">
 							<?php if ( $has_byom_key ) : ?>
 								<label style="margin-left:8px;"><input type="checkbox" name="postlora_clear_byom_key" value="1"> <?php esc_html_e( 'Clear saved key', 'postlora-for-woocommerce' ); ?></label>
 							<?php endif; ?>
-							<p class="description"><?php esc_html_e( 'Encrypted at rest inside your WordPress DB. Tip: always set a monthly Spend Limit in your AI provider dashboard.', 'postlora-for-woocommerce' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Encrypted at rest inside your WordPress DB (AES-256-GCM). Tip: always set a monthly Spend Limit in your AI provider dashboard.', 'postlora-for-woocommerce' ); ?></p>
 						</td>
 					</tr>
 
@@ -456,6 +485,40 @@ class Postlora_Admin_Settings {
 				});
 			});
 			syncModeRows();
+
+			var byomPresets = <?php echo wp_json_encode( $byom_presets ); ?>;
+			var byomProviderSel = document.getElementById('postlora-byom-provider');
+			var byomBaseUrlInput = document.getElementById('postlora-byom-base-url');
+			var byomModelInput = document.getElementById('postlora-byom-model');
+			var byomProtoBadge = document.getElementById('postlora-byom-protocol-badge');
+			var protoLabelAnthropic = <?php echo wp_json_encode( __( 'Protocol: Native Anthropic Messages API (/v1/messages)', 'postlora-for-woocommerce' ) ); ?>;
+			var protoLabelOpenAI = <?php echo wp_json_encode( __( 'Protocol: OpenAI-Compatible (/chat/completions)', 'postlora-for-woocommerce' ) ); ?>;
+			function syncByomProtocolBadge() {
+				if (!byomProtoBadge) return;
+				var key = byomProviderSel ? byomProviderSel.value : 'openai';
+				var urlVal = byomBaseUrlInput ? (byomBaseUrlInput.value || '').trim().toLowerCase() : '';
+				var isAnthropic = key === 'anthropic' || urlVal.indexOf('api.anthropic.com') !== -1 || /\/messages\/?$/.test(urlVal);
+				byomProtoBadge.textContent = isAnthropic ? protoLabelAnthropic : protoLabelOpenAI;
+				byomProtoBadge.style.background = isAnthropic ? '#fef3c7' : '#eef2ff';
+				byomProtoBadge.style.color = isAnthropic ? '#92400e' : '#3730a3';
+			}
+			if (byomProviderSel) {
+				byomProviderSel.addEventListener('change', function(){
+					var preset = byomPresets[byomProviderSel.value];
+					if (preset && preset.base_url && byomBaseUrlInput) {
+						byomBaseUrlInput.value = preset.base_url;
+					}
+					if (preset && preset.default_model && byomModelInput) {
+						byomModelInput.value = preset.default_model;
+					}
+					syncByomProtocolBadge();
+					if (out) out.textContent = '';
+				});
+			}
+			if (byomBaseUrlInput) {
+				byomBaseUrlInput.addEventListener('input', syncByomProtocolBadge);
+			}
+			syncByomProtocolBadge();
 
 			var btn = document.getElementById('postlora-self-test-btn');
 			if (btn && out) {

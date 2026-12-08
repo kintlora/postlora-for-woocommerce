@@ -4,12 +4,166 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * 100% Free Local PHP Orchestrator for BYOM Cloud APIs (OpenAI-compatible / Anthropic / Gemini)
- * and Self-Hosted Open-Weight Models (Ollama / llama.cpp / vLLM).
+ * 100% Free Local PHP Orchestrator for BYOM Cloud APIs (OpenAI-compatible + native Anthropic Messages API
+ * + Google Gemini OpenAI-compatible endpoint) and Self-Hosted Open-Weight Models (Ollama / llama.cpp / vLLM).
  *
  * Makes ZERO requests to Kintlora servers. Enforces deterministic server-side tool guardrails.
  */
 class Postlora_Local_LLM {
+
+	/**
+	 * Built-in verified BYOM Cloud API presets with protocol, default base URL, and tool-calling model ID.
+	 *
+	 * @return array<string, array{label:string,protocol:string,base_url:string,default_model:string}>
+	 */
+	public static function get_byom_presets() {
+		return array(
+			'openai'     => array(
+				'label'         => 'OpenAI',
+				'protocol'      => 'openai',
+				'base_url'      => 'https://api.openai.com/v1',
+				'default_model' => 'gpt-4o-mini',
+			),
+			'anthropic'  => array(
+				'label'         => 'Anthropic (Claude — Native Messages API)',
+				'protocol'      => 'anthropic',
+				'base_url'      => 'https://api.anthropic.com/v1',
+				'default_model' => 'claude-haiku-4-5',
+			),
+			'gemini'     => array(
+				'label'         => 'Google Gemini (OpenAI-Compatible)',
+				'protocol'      => 'openai',
+				'base_url'      => 'https://generativelanguage.googleapis.com/v1beta/openai',
+				'default_model' => 'gemini-2.5-flash',
+			),
+			'mistral'    => array(
+				'label'         => 'Mistral EU (GDPR-Friendly)',
+				'protocol'      => 'openai',
+				'base_url'      => 'https://api.mistral.ai/v1',
+				'default_model' => 'mistral-small-latest',
+			),
+			'openrouter' => array(
+				'label'         => 'OpenRouter',
+				'protocol'      => 'openai',
+				'base_url'      => 'https://openrouter.ai/api/v1',
+				'default_model' => 'openai/gpt-4o-mini',
+			),
+			'deepseek'   => array(
+				'label'         => 'DeepSeek',
+				'protocol'      => 'openai',
+				'base_url'      => 'https://api.deepseek.com/v1',
+				'default_model' => 'deepseek-chat',
+			),
+			'groq'       => array(
+				'label'         => 'Groq',
+				'protocol'      => 'openai',
+				'base_url'      => 'https://api.groq.com/openai/v1',
+				'default_model' => 'llama-3.3-70b-versatile',
+			),
+			'custom'     => array(
+				'label'         => 'Custom OpenAI-Compatible Endpoint',
+				'protocol'      => 'openai',
+				'base_url'      => '',
+				'default_model' => '',
+			),
+		);
+	}
+
+	/**
+	 * Infer a BYOM preset key from an existing Base URL (backwards compatibility for upgrades).
+	 *
+	 * @param string $base_url Configured Base URL.
+	 * @return string
+	 */
+	public static function infer_byom_provider( $base_url ) {
+		$url  = rtrim( trim( (string) $base_url ), '/' );
+		$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		if ( '' === $host || 'api.openai.com' === $host ) {
+			return 'openai';
+		}
+		if ( 'api.anthropic.com' === $host || preg_match( '#/messages$#i', $url ) ) {
+			return 'anthropic';
+		}
+		if ( 'generativelanguage.googleapis.com' === $host ) {
+			return 'gemini';
+		}
+		if ( 'api.mistral.ai' === $host ) {
+			return 'mistral';
+		}
+		if ( 'openrouter.ai' === $host ) {
+			return 'openrouter';
+		}
+		if ( 'api.deepseek.com' === $host ) {
+			return 'deepseek';
+		}
+		if ( 'api.groq.com' === $host ) {
+			return 'groq';
+		}
+		return 'custom';
+	}
+
+	/**
+	 * Detect whether a BYOM request should use the native Anthropic Messages API protocol.
+	 *
+	 * @param string $provider Selected preset key.
+	 * @param string $base_url Configured Base URL.
+	 * @return bool
+	 */
+	public static function is_anthropic_request( $provider, $base_url ) {
+		if ( 'anthropic' === sanitize_key( (string) $provider ) ) {
+			return true;
+		}
+		$url  = rtrim( trim( (string) $base_url ), '/' );
+		$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		return 'api.anthropic.com' === $host || (bool) preg_match( '#/messages$#i', $url );
+	}
+
+	/**
+	 * Normalize an OpenAI-compatible Base URL into its full `/chat/completions` endpoint.
+	 * Automatically repairs Google Gemini URLs entered without the `/openai` compatibility suffix.
+	 *
+	 * @param string $base_url Base URL.
+	 * @return string
+	 */
+	public static function normalize_openai_endpoint( $base_url ) {
+		$url  = rtrim( trim( (string) $base_url ), '/' );
+		$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+
+		if ( 'generativelanguage.googleapis.com' === $host && ! preg_match( '#/chat/completions$#i', $url ) ) {
+			if ( ! preg_match( '#/openai(?:/|$)#i', $path ) ) {
+				if ( '' === trim( $path, '/' ) ) {
+					$url .= '/v1beta/openai';
+				} else {
+					$url .= '/openai';
+				}
+			}
+			return $url . '/chat/completions';
+		}
+
+		if ( ! preg_match( '#/chat/completions$#i', $url ) ) {
+			$url .= '/chat/completions';
+		}
+		return $url;
+	}
+
+	/**
+	 * Normalize an Anthropic Base URL into its full `/v1/messages` endpoint.
+	 *
+	 * @param string $base_url Base URL.
+	 * @return string
+	 */
+	public static function normalize_anthropic_endpoint( $base_url ) {
+		$url = rtrim( trim( (string) $base_url ), '/' );
+		if ( preg_match( '#/messages$#i', $url ) ) {
+			return $url;
+		}
+		$path = trim( (string) wp_parse_url( $url, PHP_URL_PATH ), '/' );
+		if ( '' === $path ) {
+			return $url . '/v1/messages';
+		}
+		return $url . '/messages';
+	}
 
 	/**
 	 * Canonical MVP system prompt aligned with Stage 0 4-language eval suite.
@@ -164,6 +318,7 @@ class Postlora_Local_LLM {
 	 */
 	public static function run_turn( array $messages, $verified_order, $wc_order, $lang = 'en' ) {
 		$mode     = (string) get_option( 'postlora_ai_mode', 'byom_cloud' );
+		$provider = sanitize_key( (string) get_option( 'postlora_byom_provider', '' ) );
 		$endpoint = trim( (string) get_option( 'postlora_byom_base_url', '' ) );
 		$model    = trim( (string) get_option( 'postlora_byom_model', '' ) );
 		$api_key  = Postlora_Security::decrypt_secret( (string) get_option( 'postlora_byom_api_key_enc', '' ) );
@@ -206,7 +361,11 @@ class Postlora_Local_LLM {
 			}
 		}
 
-		$raw = self::call_openai_compatible( $endpoint, $api_key, $model, $chat_messages, self::get_tool_definitions(), $mode );
+		if ( 'byom_cloud' === $mode && self::is_anthropic_request( $provider, $endpoint ) ) {
+			$raw = self::call_anthropic_messages( $endpoint, $api_key, $model, $chat_messages, self::get_tool_definitions() );
+		} else {
+			$raw = self::call_openai_compatible( $endpoint, $api_key, $model, $chat_messages, self::get_tool_definitions(), $mode );
+		}
 		if ( is_wp_error( $raw ) ) {
 			return $raw;
 		}
@@ -215,26 +374,171 @@ class Postlora_Local_LLM {
 	}
 
 	/**
-	 * Low-level HTTP POST to an OpenAI-compatible `/chat/completions` endpoint (OpenAI, OpenRouter, Mistral EU,
-	 * DeepSeek, Groq, Gemini OpenAI compat, Ollama `/v1`, llama.cpp server, vLLM).
+	 * Low-level HTTP POST to the native Anthropic Messages API (`/v1/messages`) with structured `tool_use`.
 	 *
-	 * @param string                     $base_url Base URL (with or without /chat/completions).
-	 * @param string                     $api_key  Optional bearer token.
-	 * @param string                     $model    Model ID.
+	 * @param string                           $base_url Base URL (e.g. https://api.anthropic.com/v1).
+	 * @param string                           $api_key  Anthropic API key.
+	 * @param string                           $model    Claude model ID (e.g. claude-haiku-4-5).
+	 * @param array<int, array<string, mixed>> $messages Canonical chat message array (system + user/assistant).
+	 * @param array<int, array<string, mixed>> $tools    Canonical OpenAI-style tool definitions to adapt.
+	 * @return array{text:string,tool_calls:array<int,array<string,mixed>>}|WP_Error
+	 */
+	public static function call_anthropic_messages( $base_url, $api_key, $model, array $messages, array $tools ) {
+		$url = self::normalize_anthropic_endpoint( $base_url );
+
+		$system_parts  = array();
+		$anth_messages = array();
+		foreach ( $messages as $msg ) {
+			$role    = (string) ( $msg['role'] ?? '' );
+			$content = trim( (string) ( $msg['content'] ?? '' ) );
+			if ( '' === $content ) {
+				continue;
+			}
+			if ( 'system' === $role ) {
+				$system_parts[] = $content;
+				continue;
+			}
+			$anth_role = 'assistant' === $role ? 'assistant' : 'user';
+			// Anthropic Messages API requires the conversation to begin with a "user" turn.
+			if ( empty( $anth_messages ) && 'assistant' === $anth_role ) {
+				continue;
+			}
+			// Merge consecutive turns of the same role to satisfy strict user/assistant alternation.
+			$last_idx = count( $anth_messages ) - 1;
+			if ( $last_idx >= 0 && $anth_messages[ $last_idx ]['role'] === $anth_role ) {
+				$anth_messages[ $last_idx ]['content'] .= "\n" . $content;
+			} else {
+				$anth_messages[] = array(
+					'role'    => $anth_role,
+					'content' => $content,
+				);
+			}
+		}
+
+		if ( empty( $anth_messages ) ) {
+			return new WP_Error( 'postlora_empty_messages', __( 'No user message provided.', 'postlora-for-woocommerce' ), array( 'status' => 400 ) );
+		}
+
+		$anth_tools = array();
+		foreach ( $tools as $tool ) {
+			$fn = is_array( $tool['function'] ?? null ) ? $tool['function'] : array();
+			if ( empty( $fn['name'] ) ) {
+				continue;
+			}
+			$schema = is_array( $fn['parameters'] ?? null ) ? $fn['parameters'] : array(
+				'type'       => 'object',
+				'properties' => new stdClass(),
+			);
+			if ( isset( $schema['properties'] ) && is_array( $schema['properties'] ) && empty( $schema['properties'] ) ) {
+				$schema['properties'] = new stdClass();
+			}
+			$anth_tools[] = array(
+				'name'         => (string) $fn['name'],
+				'description'  => (string) ( $fn['description'] ?? '' ),
+				'input_schema' => $schema,
+			);
+		}
+
+		$payload = array(
+			'model'       => $model,
+			'max_tokens'  => 600,
+			'temperature' => 0,
+			'messages'    => $anth_messages,
+		);
+		if ( ! empty( $system_parts ) ) {
+			$payload['system'] = implode( "\n\n", $system_parts );
+		}
+		if ( ! empty( $anth_tools ) ) {
+			$payload['tools']       = $anth_tools;
+			$payload['tool_choice'] = array( 'type' => 'auto' );
+		}
+
+		$headers = array(
+			'Content-Type'      => 'application/json',
+			'anthropic-version' => '2023-06-01',
+		);
+		if ( '' !== $api_key ) {
+			$headers['x-api-key'] = $api_key;
+		}
+
+		$res = wp_safe_remote_post(
+			$url,
+			array(
+				'timeout'     => 25,
+				'redirection' => 0,
+				'headers'     => $headers,
+				'body'        => wp_json_encode( $payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
+			)
+		);
+		if ( is_wp_error( $res ) ) {
+			return new WP_Error( 'postlora_llm_network', $res->get_error_message(), array( 'status' => 502 ) );
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $res );
+		$data = json_decode( (string) wp_remote_retrieve_body( $res ), true );
+		if ( $code < 200 || $code >= 300 || ! is_array( $data ) ) {
+			$err_msg = is_array( $data ) && ! empty( $data['error']['message'] )
+				? sanitize_text_field( (string) $data['error']['message'] )
+				: 'HTTP ' . $code;
+			return new WP_Error( 'postlora_llm_error', $err_msg, array( 'status' => 502 ) );
+		}
+
+		$text_parts = array();
+		$tool_calls = array();
+		if ( ! empty( $data['content'] ) && is_array( $data['content'] ) ) {
+			foreach ( $data['content'] as $block ) {
+				if ( ! is_array( $block ) ) {
+					continue;
+				}
+				$block_type = (string) ( $block['type'] ?? '' );
+				if ( 'text' === $block_type && isset( $block['text'] ) && is_string( $block['text'] ) ) {
+					$chunk = trim( $block['text'] );
+					if ( '' !== $chunk ) {
+						$text_parts[] = $chunk;
+					}
+				} elseif ( 'tool_use' === $block_type ) {
+					$name = sanitize_key( (string) ( $block['name'] ?? '' ) );
+					if ( '' === $name ) {
+						continue;
+					}
+					$input        = is_array( $block['input'] ?? null ) ? $block['input'] : array();
+					$tool_calls[] = array(
+						'name'      => $name,
+						'arguments' => $input,
+					);
+				}
+			}
+		}
+
+		return array(
+			'text'       => trim( implode( "\n", $text_parts ) ),
+			'tool_calls' => $tool_calls,
+		);
+	}
+
+	/**
+	 * Low-level HTTP POST to an OpenAI-compatible `/chat/completions` endpoint (OpenAI, OpenRouter, Mistral EU,
+	 * DeepSeek, Groq, Google Gemini OpenAI-compatible, Ollama `/v1`, llama.cpp server, vLLM).
+	 *
+	 * @param string                           $base_url Base URL (with or without /chat/completions).
+	 * @param string                           $api_key  Optional bearer token.
+	 * @param string                           $model    Model ID.
 	 * @param array<int, array<string, mixed>> $messages Message array.
 	 * @param array<int, array<string, mixed>> $tools    Tool schemas.
-	 * @param string                     $mode     byom_cloud|self_hosted.
+	 * @param string                           $mode     byom_cloud|self_hosted.
 	 * @return array{text:string,tool_calls:array<int,array<string,mixed>>}|WP_Error
 	 */
 	public static function call_openai_compatible( $base_url, $api_key, $model, array $messages, array $tools, $mode ) {
-		$url = rtrim( $base_url, '/' );
-		if ( ! preg_match( '#/chat/completions$#i', $url ) ) {
-			$url .= '/chat/completions';
-		}
+		$url = self::normalize_openai_endpoint( $base_url );
 
 		$headers = array( 'Content-Type' => 'application/json' );
 		if ( '' !== $api_key ) {
 			$headers['Authorization'] = 'Bearer ' . $api_key;
+		}
+		$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		if ( 'openrouter.ai' === $host ) {
+			$headers['HTTP-Referer'] = function_exists( 'home_url' ) ? home_url( '/' ) : 'https://kintlora.com/products/postlora';
+			$headers['X-Title']      = 'Postlora for WooCommerce';
 		}
 
 		$body = wp_json_encode(
@@ -492,7 +796,7 @@ class Postlora_Local_LLM {
 			'tool_calling' => $called,
 			'message'      => $called
 				? __( 'Connectivity and structured tool-calling check passed!', 'postlora-for-woocommerce' )
-				: __( 'Endpoint responded, but your selected model did not emit a structured tool call (`request_order_verification`). Please choose a model with reliable function calling (e.g., Qwen3 4B, Gemma 4 E4B, GPT-4o-mini, or Postlora Managed AI).', 'postlora-for-woocommerce' ),
+				: __( 'Endpoint responded, but your selected model did not emit a structured tool call (`request_order_verification`). Please choose a model with reliable function calling (e.g., GPT-4o-mini, Claude Haiku 4.5, Gemini 2.5 Flash, Qwen3 4B, or Postlora Managed AI).', 'postlora-for-woocommerce' ),
 		);
 	}
 }

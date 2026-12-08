@@ -2,7 +2,7 @@
 Contributors: kintlora
 Tags: woocommerce, ai support, order tracking, returns, chatbot
 Requires at least: 6.4
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.0
 Stable tag: 0.1.0
 License: GPLv2 or later
@@ -17,7 +17,7 @@ Open-source EN/DE/JA/ZH AI support for WooCommerce. Free BYOM/Ollama; optional $
 = Two Ways to Run =
 
 1. **Free Forever — Bring Your Own Model (BYOM) or Self-Hosted Open-Weight Models ($0)**
-   * Connect your own OpenAI-compatible API (OpenAI, OpenRouter, Mistral EU, DeepSeek, Groq), Anthropic, Gemini, or your own self-hosted **Ollama / llama.cpp / vLLM** server.
+   * Connect your own Cloud API with 1-click presets — OpenAI, Anthropic (Claude native Messages API), Google Gemini, Mistral EU, OpenRouter, DeepSeek, Groq, or any OpenAI-compatible gateway — or your own self-hosted **Ollama / llama.cpp / vLLM** server.
    * **Zero data sent to Kintlora servers.** No license checks, no account required, no conversation limits imposed by us.
 2. **Optional Managed AI by Kintlora Studio — Unlimited Stores & Chats ($79/year or $8/month)**
    * Zero API key setup, zero server maintenance, EU-region operational storage and zero inference data retention (never used for model training).
