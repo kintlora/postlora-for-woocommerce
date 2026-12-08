@@ -64,7 +64,13 @@ class Postlora_Admin_Settings {
 			delete_option( 'postlora_byom_api_key_enc' );
 		}
 
-		// Free Self-Hosted Open-Weight (Ollama / llama.cpp / vLLM) settings.
+		// Free Self-Hosted Open-Weight (Ollama / llama.cpp / vLLM / LM Studio / Local Gateways) settings.
+		$self_presets  = Postlora_Local_LLM::get_self_hosted_presets();
+		$self_provider = sanitize_key( $post_str( 'postlora_self_hosted_provider', 'ollama_native' ) );
+		if ( ! isset( $self_presets[ $self_provider ] ) ) {
+			$self_provider = 'ollama_native';
+		}
+		update_option( 'postlora_self_hosted_provider', $self_provider );
 		update_option( 'postlora_self_hosted_url', esc_url_raw( $post_str( 'postlora_self_hosted_url' ) ) );
 		update_option( 'postlora_self_hosted_model', sanitize_text_field( $post_str( 'postlora_self_hosted_model' ) ) );
 		$new_local_key = sanitize_text_field( $post_str( 'postlora_self_hosted_key' ) );
@@ -173,6 +179,14 @@ class Postlora_Admin_Settings {
 			$byom_provider = Postlora_Local_LLM::infer_byom_provider( $byom_base_url );
 		}
 		$byom_is_anth     = Postlora_Local_LLM::is_anthropic_request( $byom_provider, $byom_base_url );
+		$self_presets     = Postlora_Local_LLM::get_self_hosted_presets();
+		$self_base_url    = (string) get_option( 'postlora_self_hosted_url', 'http://127.0.0.1:11434' );
+		$self_provider    = (string) get_option( 'postlora_self_hosted_provider', '' );
+		if ( '' === $self_provider || ! isset( $self_presets[ $self_provider ] ) ) {
+			$self_provider = Postlora_Local_LLM::infer_self_hosted_provider( $self_base_url );
+		}
+		$self_is_ollama   = Postlora_Local_LLM::is_ollama_native_request( $self_provider, $self_base_url );
+		$self_is_anth     = ! $self_is_ollama && Postlora_Local_LLM::is_anthropic_request( $self_provider, $self_base_url );
 		$kintlora_active  = Postlora_Orders::is_kintlora_active();
 		$fluent_active    = Postlora_REST_API::is_fluent_support_active();
 		$stats            = Postlora_Audit::get_30d_stats();
@@ -255,7 +269,7 @@ class Postlora_Admin_Settings {
 								<label style="display:block;margin-bottom:8px;">
 									<input type="radio" name="postlora_ai_mode" value="self_hosted" <?php checked( $mode, 'self_hosted' ); ?>>
 									<strong><?php esc_html_e( 'Free — Self-Hosted Open-Weight Model ($0)', 'postlora-for-woocommerce' ); ?></strong>
-									<span class="description"><?php esc_html_e( 'Connect to your own Ollama / llama.cpp / vLLM server (recommended: Qwen3 4B or Gemma 4 E4B, Apache 2.0). 100% private, zero external requests.', 'postlora-for-woocommerce' ); ?></span>
+									<span class="description"><?php esc_html_e( 'Connect to your own Ollama (Native /api/chat or OpenAI-compatible), llama.cpp, vLLM, LM Studio, or local gateway (recommended: Qwen3 4B or Gemma 4 E4B). 100% private, zero external requests.', 'postlora-for-woocommerce' ); ?></span>
 								</label>
 								<label style="display:block;">
 									<input type="radio" name="postlora_ai_mode" value="managed" <?php checked( $mode, 'managed' ); ?>>
@@ -298,12 +312,31 @@ class Postlora_Admin_Settings {
 					</tr>
 
 					<tr data-postlora-mode-row="self_hosted"<?php echo 'self_hosted' === $mode ? '' : ' style="display:none;"'; ?>>
-						<th scope="row"><?php esc_html_e( 'Self-Hosted Endpoint (Ollama / llama.cpp)', 'postlora-for-woocommerce' ); ?></th>
+						<th scope="row"><?php esc_html_e( 'Self-Hosted Runtime & Endpoint', 'postlora-for-woocommerce' ); ?></th>
 						<td>
-							<input type="url" name="postlora_self_hosted_url" value="<?php echo esc_attr( (string) get_option( 'postlora_self_hosted_url', 'http://127.0.0.1:11434/v1' ) ); ?>" class="regular-text" placeholder="http://127.0.0.1:11434/v1">
-							<input type="text" name="postlora_self_hosted_model" value="<?php echo esc_attr( (string) get_option( 'postlora_self_hosted_model', 'qwen3:4b' ) ); ?>" class="regular-text" style="margin-top:6px;" placeholder="qwen3:4b or gemma4:e4b">
+							<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px;">
+								<select id="postlora-self-hosted-provider" name="postlora_self_hosted_provider" class="regular-text">
+									<?php foreach ( $self_presets as $preset_key => $preset ) : ?>
+										<option value="<?php echo esc_attr( $preset_key ); ?>" <?php selected( $self_provider, $preset_key ); ?>><?php echo esc_html( $preset['label'] ); ?></option>
+									<?php endforeach; ?>
+								</select>
+								<span id="postlora-self-hosted-protocol-badge" style="display:inline-block;padding:3px 8px;border-radius:4px;font-size:12px;font-weight:500;background:#dcfce7;color:#166534;">
+									<?php
+									if ( $self_is_ollama ) {
+										echo esc_html__( 'Protocol: Native Ollama API (/api/chat)', 'postlora-for-woocommerce' );
+									} elseif ( $self_is_anth ) {
+										echo esc_html__( 'Protocol: Native Anthropic Messages API (/v1/messages)', 'postlora-for-woocommerce' );
+									} else {
+										echo esc_html__( 'Protocol: OpenAI-Compatible (/v1/chat/completions)', 'postlora-for-woocommerce' );
+									}
+									?>
+								</span>
+							</div>
+							<input type="url" id="postlora-self-hosted-url" name="postlora_self_hosted_url" value="<?php echo esc_attr( $self_base_url ); ?>" class="regular-text" placeholder="http://127.0.0.1:11434">
+							<p class="description"><?php esc_html_e( 'Auto-filled from Runtime Preset above (editable for Docker / LAN / VPC hosts). Bare OpenAI-compatible hosts automatically append /v1/chat/completions.', 'postlora-for-woocommerce' ); ?></p>
+							<input type="text" id="postlora-self-hosted-model" name="postlora_self_hosted_model" value="<?php echo esc_attr( (string) get_option( 'postlora_self_hosted_model', 'qwen3:4b' ) ); ?>" class="regular-text" style="margin-top:6px;" placeholder="qwen3:4b or gemma4:e4b">
 							<br>
-							<input type="password" name="postlora_self_hosted_key" value="" class="regular-text" style="margin-top:6px;" placeholder="<?php esc_attr_e( 'Optional bearer token (leave blank if none)', 'postlora-for-woocommerce' ); ?>" autocomplete="new-password">
+							<input type="password" name="postlora_self_hosted_key" value="" class="regular-text" style="margin-top:6px;" placeholder="<?php esc_attr_e( 'Optional API key / bearer token (leave blank if none)', 'postlora-for-woocommerce' ); ?>" autocomplete="new-password">
 						</td>
 					</tr>
 
@@ -519,6 +552,51 @@ class Postlora_Admin_Settings {
 				byomBaseUrlInput.addEventListener('input', syncByomProtocolBadge);
 			}
 			syncByomProtocolBadge();
+
+			var selfPresets = <?php echo wp_json_encode( $self_presets ); ?>;
+			var selfProviderSel = document.getElementById('postlora-self-hosted-provider');
+			var selfUrlInput = document.getElementById('postlora-self-hosted-url');
+			var selfModelInput = document.getElementById('postlora-self-hosted-model');
+			var selfProtoBadge = document.getElementById('postlora-self-hosted-protocol-badge');
+			var protoLabelOllama = <?php echo wp_json_encode( __( 'Protocol: Native Ollama API (/api/chat)', 'postlora-for-woocommerce' ) ); ?>;
+			var protoLabelOpenAIV1 = <?php echo wp_json_encode( __( 'Protocol: OpenAI-Compatible (/v1/chat/completions)', 'postlora-for-woocommerce' ) ); ?>;
+			function syncSelfProtocolBadge() {
+				if (!selfProtoBadge) return;
+				var key = selfProviderSel ? selfProviderSel.value : 'ollama_native';
+				var urlVal = selfUrlInput ? (selfUrlInput.value || '').trim().toLowerCase() : '';
+				var isOllama = key === 'ollama_native' || /\/api\/chat\/?$/.test(urlVal);
+				var isAnth = !isOllama && (key === 'custom_anth' || /\/messages\/?$/.test(urlVal));
+				if (isOllama) {
+					selfProtoBadge.textContent = protoLabelOllama;
+					selfProtoBadge.style.background = '#dcfce7';
+					selfProtoBadge.style.color = '#166534';
+				} else if (isAnth) {
+					selfProtoBadge.textContent = protoLabelAnthropic;
+					selfProtoBadge.style.background = '#fef3c7';
+					selfProtoBadge.style.color = '#92400e';
+				} else {
+					selfProtoBadge.textContent = protoLabelOpenAIV1;
+					selfProtoBadge.style.background = '#eef2ff';
+					selfProtoBadge.style.color = '#3730a3';
+				}
+			}
+			if (selfProviderSel) {
+				selfProviderSel.addEventListener('change', function(){
+					var preset = selfPresets[selfProviderSel.value];
+					if (preset && preset.base_url && selfUrlInput) {
+						selfUrlInput.value = preset.base_url;
+					}
+					if (preset && preset.default_model && selfModelInput) {
+						selfModelInput.value = preset.default_model;
+					}
+					syncSelfProtocolBadge();
+					if (out) out.textContent = '';
+				});
+			}
+			if (selfUrlInput) {
+				selfUrlInput.addEventListener('input', syncSelfProtocolBadge);
+			}
+			syncSelfProtocolBadge();
 
 			var btn = document.getElementById('postlora-self-test-btn');
 			if (btn && out) {

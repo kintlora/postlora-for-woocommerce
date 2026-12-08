@@ -103,14 +103,116 @@ class Postlora_Local_LLM {
 	}
 
 	/**
-	 * Detect whether a BYOM request should use the native Anthropic Messages API protocol.
+	 * Built-in verified Self-Hosted runtime presets with protocol, default base URL, and tool-calling model ID.
+	 *
+	 * @return array<string, array{label:string,protocol:string,base_url:string,default_model:string}>
+	 */
+	public static function get_self_hosted_presets() {
+		return array(
+			'ollama_native' => array(
+				'label'         => 'Ollama (Native API — /api/chat)',
+				'protocol'      => 'ollama',
+				'base_url'      => 'http://127.0.0.1:11434',
+				'default_model' => 'qwen3:4b',
+			),
+			'ollama_openai' => array(
+				'label'         => 'Ollama (OpenAI-Compatible — /v1)',
+				'protocol'      => 'openai',
+				'base_url'      => 'http://127.0.0.1:11434/v1',
+				'default_model' => 'qwen3:4b',
+			),
+			'llamacpp'      => array(
+				'label'         => 'llama.cpp (llama-server — OpenAI-Compatible)',
+				'protocol'      => 'openai',
+				'base_url'      => 'http://127.0.0.1:8080/v1',
+				'default_model' => 'qwen3-4b',
+			),
+			'vllm'          => array(
+				'label'         => 'vLLM (OpenAI-Compatible)',
+				'protocol'      => 'openai',
+				'base_url'      => 'http://127.0.0.1:8000/v1',
+				'default_model' => 'Qwen/Qwen3-4B-Instruct',
+			),
+			'lmstudio'      => array(
+				'label'         => 'LM Studio (OpenAI-Compatible)',
+				'protocol'      => 'openai',
+				'base_url'      => 'http://127.0.0.1:1234/v1',
+				'default_model' => 'qwen3-4b',
+			),
+			'custom_openai' => array(
+				'label'         => 'Custom Self-Hosted (OpenAI-Compatible)',
+				'protocol'      => 'openai',
+				'base_url'      => '',
+				'default_model' => '',
+			),
+			'custom_anth'   => array(
+				'label'         => 'Custom Self-Hosted (Anthropic Messages API)',
+				'protocol'      => 'anthropic',
+				'base_url'      => '',
+				'default_model' => '',
+			),
+		);
+	}
+
+	/**
+	 * Infer a Self-Hosted runtime preset key from an existing endpoint URL (upgrade backwards compatibility).
+	 *
+	 * @param string $base_url Configured self-hosted URL.
+	 * @return string
+	 */
+	public static function infer_self_hosted_provider( $base_url ) {
+		$url  = rtrim( trim( (string) $base_url ), '/' );
+		if ( '' === $url ) {
+			return 'ollama_native';
+		}
+		if ( preg_match( '#/api/chat$#i', $url ) ) {
+			return 'ollama_native';
+		}
+		if ( preg_match( '#/messages$#i', $url ) ) {
+			return 'custom_anth';
+		}
+		$port = (int) wp_parse_url( $url, PHP_URL_PORT );
+		$path = trim( (string) wp_parse_url( $url, PHP_URL_PATH ), '/' );
+		if ( 11434 === $port ) {
+			return '' === $path ? 'ollama_native' : 'ollama_openai';
+		}
+		if ( 8080 === $port ) {
+			return 'llamacpp';
+		}
+		if ( 8000 === $port ) {
+			return 'vllm';
+		}
+		if ( 1234 === $port ) {
+			return 'lmstudio';
+		}
+		return 'custom_openai';
+	}
+
+	/**
+	 * Detect whether a request should use the native Ollama `/api/chat` protocol.
+	 *
+	 * @param string $provider Selected preset key.
+	 * @param string $base_url Configured Base URL.
+	 * @return bool
+	 */
+	public static function is_ollama_native_request( $provider, $base_url ) {
+		if ( 'ollama_native' === sanitize_key( (string) $provider ) ) {
+			return true;
+		}
+		$url = rtrim( trim( (string) $base_url ), '/' );
+		return (bool) preg_match( '#/api/chat$#i', $url );
+	}
+
+	/**
+	 * Detect whether a request should use the native Anthropic Messages API protocol.
 	 *
 	 * @param string $provider Selected preset key.
 	 * @param string $base_url Configured Base URL.
 	 * @return bool
 	 */
 	public static function is_anthropic_request( $provider, $base_url ) {
-		if ( 'anthropic' === sanitize_key( (string) $provider ) ) {
+		$prov = sanitize_key( (string) $provider );
+		if ( in_array( $prov, array( 'anthropic', 'custom_anth' ), true ) ) {
 			return true;
 		}
 		$url  = rtrim( trim( (string) $base_url ), '/' );
@@ -120,7 +222,7 @@ class Postlora_Local_LLM {
 
 	/**
 	 * Normalize an OpenAI-compatible Base URL into its full `/chat/completions` endpoint.
-	 * Automatically repairs Google Gemini URLs entered without the `/openai` compatibility suffix.
+	 * Automatically repairs Google Gemini URLs missing `/openai` and bare host URLs missing `/v1`.
 	 *
 	 * @param string $base_url Base URL.
 	 * @return string
@@ -142,9 +244,28 @@ class Postlora_Local_LLM {
 		}
 
 		if ( ! preg_match( '#/chat/completions$#i', $url ) ) {
+			if ( '' === trim( $path, '/' ) ) {
+				$url .= '/v1';
+			}
 			$url .= '/chat/completions';
 		}
 		return $url;
+	}
+
+	/**
+	 * Normalize an Ollama Native Base URL into its full `/api/chat` endpoint.
+	 * Strips any leftover `/v1` or `/v1/chat/completions` suffix if a user switches from OpenAI-compat mode.
+	 *
+	 * @param string $base_url Base URL.
+	 * @return string
+	 */
+	public static function normalize_ollama_endpoint( $base_url ) {
+		$url = rtrim( trim( (string) $base_url ), '/' );
+		if ( preg_match( '#/api/chat$#i', $url ) ) {
+			return $url;
+		}
+		$url = preg_replace( '#/v1(?:/chat/completions)?$#i', '', $url );
+		return rtrim( (string) $url, '/' ) . '/api/chat';
 	}
 
 	/**
@@ -324,7 +445,8 @@ class Postlora_Local_LLM {
 		$api_key  = Postlora_Security::decrypt_secret( (string) get_option( 'postlora_byom_api_key_enc', '' ) );
 
 		if ( 'self_hosted' === $mode ) {
-			$endpoint = trim( (string) get_option( 'postlora_self_hosted_url', 'http://127.0.0.1:11434/v1' ) );
+			$provider = sanitize_key( (string) get_option( 'postlora_self_hosted_provider', '' ) );
+			$endpoint = trim( (string) get_option( 'postlora_self_hosted_url', 'http://127.0.0.1:11434' ) );
 			$model    = trim( (string) get_option( 'postlora_self_hosted_model', 'qwen3:4b' ) );
 			$api_key  = Postlora_Security::decrypt_secret( (string) get_option( 'postlora_self_hosted_key_enc', '' ) );
 		}
@@ -361,8 +483,10 @@ class Postlora_Local_LLM {
 			}
 		}
 
-		if ( 'byom_cloud' === $mode && self::is_anthropic_request( $provider, $endpoint ) ) {
-			$raw = self::call_anthropic_messages( $endpoint, $api_key, $model, $chat_messages, self::get_tool_definitions() );
+		if ( 'self_hosted' === $mode && self::is_ollama_native_request( $provider, $endpoint ) ) {
+			$raw = self::call_ollama_chat( $endpoint, $api_key, $model, $chat_messages, self::get_tool_definitions() );
+		} elseif ( self::is_anthropic_request( $provider, $endpoint ) ) {
+			$raw = self::call_anthropic_messages( $endpoint, $api_key, $model, $chat_messages, self::get_tool_definitions(), $mode );
 		} else {
 			$raw = self::call_openai_compatible( $endpoint, $api_key, $model, $chat_messages, self::get_tool_definitions(), $mode );
 		}
@@ -374,6 +498,112 @@ class Postlora_Local_LLM {
 	}
 
 	/**
+	 * Low-level HTTP POST to the native Ollama Chat API (`/api/chat`) with structured tool calling.
+	 * Disables verbose thinking traces on reasoning models (e.g. Qwen3) and auto-retries without `think`
+	 * if an older Ollama server or non-thinking model rejects the flag.
+	 *
+	 * @param string                           $base_url Base URL (e.g. http://127.0.0.1:11434).
+	 * @param string                           $api_key  Optional bearer token (for reverse-proxied Ollama).
+	 * @param string                           $model    Ollama model tag (e.g. qwen3:4b).
+	 * @param array<int, array<string, mixed>> $messages Canonical chat message array.
+	 * @param array<int, array<string, mixed>> $tools    Canonical tool definitions.
+	 * @return array{text:string,tool_calls:array<int,array<string,mixed>>}|WP_Error
+	 */
+	public static function call_ollama_chat( $base_url, $api_key, $model, array $messages, array $tools ) {
+		$url = self::normalize_ollama_endpoint( $base_url );
+
+		$headers = array( 'Content-Type' => 'application/json' );
+		if ( '' !== $api_key ) {
+			$headers['Authorization'] = 'Bearer ' . $api_key;
+		}
+
+		$payload = array(
+			'model'    => $model,
+			'messages' => $messages,
+			'tools'    => $tools,
+			'stream'   => false,
+			'options'  => array(
+				'temperature' => 0,
+				'num_predict' => 600,
+			),
+		);
+		if ( preg_match( '/^(?:qwen3|deepseek-r1|qwq|gemma4)/i', $model ) ) {
+			$payload['think'] = false;
+		}
+
+		$send = static function ( array $body_payload ) use ( $url, $headers ) {
+			return wp_remote_post(
+				$url,
+				array(
+					'timeout'     => 30,
+					'redirection' => 0,
+					'headers'     => $headers,
+					'body'        => wp_json_encode( $body_payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
+				)
+			);
+		};
+
+		$res = $send( $payload );
+		if ( is_wp_error( $res ) ) {
+			return new WP_Error( 'postlora_llm_network', $res->get_error_message(), array( 'status' => 502 ) );
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $res );
+		$data = json_decode( (string) wp_remote_retrieve_body( $res ), true );
+
+		// If the selected model or Ollama version does not support `think`, transparently retry once without it.
+		if ( 400 === $code && array_key_exists( 'think', $payload ) && is_array( $data ) ) {
+			$raw_err = is_string( $data['error'] ?? null ) ? $data['error'] : (string) ( $data['error']['message'] ?? '' );
+			if ( false !== stripos( $raw_err, 'think' ) ) {
+				unset( $payload['think'] );
+				$res = $send( $payload );
+				if ( is_wp_error( $res ) ) {
+					return new WP_Error( 'postlora_llm_network', $res->get_error_message(), array( 'status' => 502 ) );
+				}
+				$code = (int) wp_remote_retrieve_response_code( $res );
+				$data = json_decode( (string) wp_remote_retrieve_body( $res ), true );
+			}
+		}
+
+		if ( $code < 200 || $code >= 300 || ! is_array( $data ) ) {
+			$err_msg = 'HTTP ' . $code;
+			if ( is_array( $data ) ) {
+				if ( is_string( $data['error'] ?? null ) && '' !== trim( $data['error'] ) ) {
+					$err_msg = sanitize_text_field( $data['error'] );
+				} elseif ( ! empty( $data['error']['message'] ) ) {
+					$err_msg = sanitize_text_field( (string) $data['error']['message'] );
+				}
+			}
+			return new WP_Error( 'postlora_llm_error', $err_msg, array( 'status' => 502 ) );
+		}
+
+		$msg        = is_array( $data['message'] ?? null ) ? $data['message'] : array();
+		$text       = isset( $msg['content'] ) && is_string( $msg['content'] ) ? trim( $msg['content'] ) : '';
+		$tool_calls = array();
+
+		if ( ! empty( $msg['tool_calls'] ) && is_array( $msg['tool_calls'] ) ) {
+			foreach ( $msg['tool_calls'] as $tc ) {
+				$fn   = is_array( $tc['function'] ?? null ) ? $tc['function'] : array();
+				$name = sanitize_key( (string) ( $fn['name'] ?? '' ) );
+				if ( '' === $name ) {
+					continue;
+				}
+				$raw_args     = $fn['arguments'] ?? array();
+				$args_arr     = is_string( $raw_args ) ? json_decode( $raw_args, true ) : $raw_args;
+				$tool_calls[] = array(
+					'name'      => $name,
+					'arguments' => is_array( $args_arr ) ? $args_arr : array(),
+				);
+			}
+		}
+
+		return array(
+			'text'       => $text,
+			'tool_calls' => $tool_calls,
+		);
+	}
+
+	/**
 	 * Low-level HTTP POST to the native Anthropic Messages API (`/v1/messages`) with structured `tool_use`.
 	 *
 	 * @param string                           $base_url Base URL (e.g. https://api.anthropic.com/v1).
@@ -381,9 +611,10 @@ class Postlora_Local_LLM {
 	 * @param string                           $model    Claude model ID (e.g. claude-haiku-4-5).
 	 * @param array<int, array<string, mixed>> $messages Canonical chat message array (system + user/assistant).
 	 * @param array<int, array<string, mixed>> $tools    Canonical OpenAI-style tool definitions to adapt.
+	 * @param string                           $mode     byom_cloud|self_hosted.
 	 * @return array{text:string,tool_calls:array<int,array<string,mixed>>}|WP_Error
 	 */
-	public static function call_anthropic_messages( $base_url, $api_key, $model, array $messages, array $tools ) {
+	public static function call_anthropic_messages( $base_url, $api_key, $model, array $messages, array $tools, $mode = 'byom_cloud' ) {
 		$url = self::normalize_anthropic_endpoint( $base_url );
 
 		$system_parts  = array();
@@ -461,15 +692,13 @@ class Postlora_Local_LLM {
 			$headers['x-api-key'] = $api_key;
 		}
 
-		$res = wp_safe_remote_post(
-			$url,
-			array(
-				'timeout'     => 25,
-				'redirection' => 0,
-				'headers'     => $headers,
-				'body'        => wp_json_encode( $payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
-			)
+		$req_args = array(
+			'timeout'     => 25,
+			'redirection' => 0,
+			'headers'     => $headers,
+			'body'        => wp_json_encode( $payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
 		);
+		$res      = 'self_hosted' === $mode ? wp_remote_post( $url, $req_args ) : wp_safe_remote_post( $url, $req_args );
 		if ( is_wp_error( $res ) ) {
 			return new WP_Error( 'postlora_llm_network', $res->get_error_message(), array( 'status' => 502 ) );
 		}
