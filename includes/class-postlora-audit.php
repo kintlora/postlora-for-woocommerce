@@ -234,11 +234,11 @@ class Postlora_Audit {
 				'group_label' => __( 'Postlora Support Audit Logs', 'postlora-for-woocommerce' ),
 				'item_id'     => 'postlora-log-' . (int) $row['id'],
 				'data'        => array(
-					array( 'name' => 'Timestamp (UTC)', 'value' => (string) $row['created_at'] ),
-					array( 'name' => 'Conversation ID', 'value' => (string) $row['conversation_id'] ),
-					array( 'name' => 'Order ID', 'value' => (string) ( $row['order_id'] ?? '' ) ),
-					array( 'name' => 'Event Type', 'value' => (string) $row['event_type'] ),
-					array( 'name' => 'Details', 'value' => (string) $row['payload_json'] ),
+					array( 'name' => __( 'Timestamp (UTC)', 'postlora-for-woocommerce' ), 'value' => (string) $row['created_at'] ),
+					array( 'name' => __( 'Conversation ID', 'postlora-for-woocommerce' ), 'value' => (string) $row['conversation_id'] ),
+					array( 'name' => __( 'Order ID', 'postlora-for-woocommerce' ), 'value' => (string) ( $row['order_id'] ?? '' ) ),
+					array( 'name' => __( 'Event Type', 'postlora-for-woocommerce' ), 'value' => (string) $row['event_type'] ),
+					array( 'name' => __( 'Details', 'postlora-for-woocommerce' ), 'value' => (string) $row['payload_json'] ),
 				),
 			);
 		}

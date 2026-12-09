@@ -10,6 +10,7 @@ class Postlora_Admin_Settings {
 
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ), 65 );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin_assets' ) );
 		add_action( 'admin_post_postlora_save_settings', array( __CLASS__, 'handle_save' ) );
 		add_action( 'admin_post_postlora_export_audit_csv', array( __CLASS__, 'handle_csv_export' ) );
 	}
@@ -25,82 +26,143 @@ class Postlora_Admin_Settings {
 		);
 	}
 
+	/**
+	 * Enqueue admin settings script strictly on the Postlora settings page.
+	 *
+	 * @param string $hook_suffix Current admin page hook suffix.
+	 */
+	public static function enqueue_admin_assets( $hook_suffix ) {
+		if ( 'woocommerce_page_postlora-settings' !== $hook_suffix ) {
+			return;
+		}
+		wp_enqueue_script(
+			'postlora-admin',
+			POSTLORA_PLUGIN_URL . 'assets/js/postlora-admin.js',
+			array(),
+			POSTLORA_VERSION,
+			true
+		);
+		wp_localize_script(
+			'postlora-admin',
+			'PostloraAdminConfig',
+			array(
+				'byomPresets'     => Postlora_Local_LLM::get_byom_presets(),
+				'selfPresets'     => Postlora_Local_LLM::get_self_hosted_presets(),
+				'selfTestUrl'     => esc_url_raw( rest_url( 'postlora/v1/admin/self-test' ) ),
+				'selfTestNonce'   => wp_create_nonce( 'wp_rest' ),
+				'suggestedPolicy' => self::extract_wc_policy_snippet(),
+				'labels'          => array(
+					'protoAnthropic'  => __( 'Protocol: Native Anthropic Messages API (/v1/messages)', 'postlora-for-woocommerce' ),
+					'protoOpenAI'     => __( 'Protocol: OpenAI-Compatible (/chat/completions)', 'postlora-for-woocommerce' ),
+					'protoOllama'     => __( 'Protocol: Native Ollama API (/api/chat)', 'postlora-for-woocommerce' ),
+					'protoOpenAIV1'   => __( 'Protocol: OpenAI-Compatible (/v1/chat/completions)', 'postlora-for-woocommerce' ),
+					'runningSelfTest' => __( 'Running self-test...', 'postlora-for-woocommerce' ),
+					'passed'          => __( 'Passed', 'postlora-for-woocommerce' ),
+					'failed'          => __( 'Failed', 'postlora-for-woocommerce' ),
+					'networkError'    => __( 'Network error', 'postlora-for-woocommerce' ),
+				),
+			)
+		);
+	}
+
 	public static function handle_save() {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
 			wp_die( esc_html__( 'Unauthorized.', 'postlora-for-woocommerce' ) );
 		}
 		check_admin_referer( 'postlora_save_settings_nonce' );
 
-		$post_str = static function ( $key, $default = '' ) {
-			// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce verified via check_admin_referer(); callers sanitize per field type.
-			return isset( $_POST[ $key ] ) ? trim( (string) wp_unslash( $_POST[ $key ] ) ) : (string) $default;
+		$post_val = static function ( $key, $sanitizer, $default = '' ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified above via check_admin_referer().
+			if ( ! isset( $_POST[ $key ] ) ) {
+				return (string) $default;
+			}
+			switch ( $sanitizer ) {
+				case 'sanitize_key':
+					// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified above via check_admin_referer().
+					return sanitize_key( wp_unslash( $_POST[ $key ] ) );
+				case 'esc_url_raw':
+					// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified above via check_admin_referer().
+					return esc_url_raw( trim( sanitize_text_field( wp_unslash( $_POST[ $key ] ) ) ) );
+				case 'sanitize_textarea_field':
+					// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified above via check_admin_referer().
+					return sanitize_textarea_field( wp_unslash( $_POST[ $key ] ) );
+				case 'sanitize_email':
+					// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified above via check_admin_referer().
+					return sanitize_email( wp_unslash( $_POST[ $key ] ) );
+				case 'wp_kses_post':
+					// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified above via check_admin_referer().
+					return wp_kses_post( wp_unslash( $_POST[ $key ] ) );
+				default:
+					// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified above via check_admin_referer().
+					return sanitize_text_field( wp_unslash( $_POST[ $key ] ) );
+			}
 		};
 
-		$mode = sanitize_key( $post_str( 'postlora_ai_mode', 'byom_cloud' ) );
+		$mode = $post_val( 'postlora_ai_mode', 'sanitize_key', 'byom_cloud' );
 		if ( ! in_array( $mode, array( 'byom_cloud', 'self_hosted', 'managed' ), true ) ) {
 			$mode = 'byom_cloud';
 		}
 		update_option( 'postlora_ai_mode', $mode );
 
-		update_option( 'postlora_widget_enabled', '' !== $post_str( 'postlora_widget_enabled' ) ? 1 : 0 );
-		update_option( 'postlora_hide_on_checkout', '' !== $post_str( 'postlora_hide_on_checkout' ) ? 1 : 0 );
-		update_option( 'postlora_enable_wismo', '' !== $post_str( 'postlora_enable_wismo' ) ? 1 : 0 );
-		update_option( 'postlora_enable_returns', '' !== $post_str( 'postlora_enable_returns' ) ? 1 : 0 );
-		update_option( 'postlora_enable_credit', '' !== $post_str( 'postlora_enable_credit' ) ? 1 : 0 );
+		update_option( 'postlora_widget_enabled', '' !== $post_val( 'postlora_widget_enabled', 'sanitize_text_field' ) ? 1 : 0 );
+		update_option( 'postlora_hide_on_checkout', '' !== $post_val( 'postlora_hide_on_checkout', 'sanitize_text_field' ) ? 1 : 0 );
+		update_option( 'postlora_enable_wismo', '' !== $post_val( 'postlora_enable_wismo', 'sanitize_text_field' ) ? 1 : 0 );
+		update_option( 'postlora_enable_returns', '' !== $post_val( 'postlora_enable_returns', 'sanitize_text_field' ) ? 1 : 0 );
+		update_option( 'postlora_enable_credit', '' !== $post_val( 'postlora_enable_credit', 'sanitize_text_field' ) ? 1 : 0 );
 
 		// BYOM Cloud API settings (key stays strictly in merchant WP database, encrypted at rest).
 		$presets       = Postlora_Local_LLM::get_byom_presets();
-		$byom_provider = sanitize_key( $post_str( 'postlora_byom_provider', 'openai' ) );
+		$byom_provider = $post_val( 'postlora_byom_provider', 'sanitize_key', 'openai' );
 		if ( ! isset( $presets[ $byom_provider ] ) ) {
 			$byom_provider = 'openai';
 		}
 		update_option( 'postlora_byom_provider', $byom_provider );
-		update_option( 'postlora_byom_base_url', esc_url_raw( $post_str( 'postlora_byom_base_url' ) ) );
-		update_option( 'postlora_byom_model', sanitize_text_field( $post_str( 'postlora_byom_model' ) ) );
-		$new_byom_key = sanitize_text_field( $post_str( 'postlora_byom_api_key' ) );
+		update_option( 'postlora_byom_base_url', $post_val( 'postlora_byom_base_url', 'esc_url_raw' ) );
+		update_option( 'postlora_byom_model', $post_val( 'postlora_byom_model', 'sanitize_text_field' ) );
+		$new_byom_key = $post_val( 'postlora_byom_api_key', 'sanitize_text_field' );
 		if ( '' !== $new_byom_key ) {
 			update_option( 'postlora_byom_api_key_enc', Postlora_Security::encrypt_secret( $new_byom_key ) );
-		} elseif ( '' !== $post_str( 'postlora_clear_byom_key' ) ) {
+		} elseif ( '' !== $post_val( 'postlora_clear_byom_key', 'sanitize_text_field' ) ) {
 			delete_option( 'postlora_byom_api_key_enc' );
 		}
 
 		// Free Self-Hosted Open-Weight (Ollama / llama.cpp / vLLM / LM Studio / Local Gateways) settings.
 		$self_presets  = Postlora_Local_LLM::get_self_hosted_presets();
-		$self_provider = sanitize_key( $post_str( 'postlora_self_hosted_provider', 'ollama_native' ) );
+		$self_provider = $post_val( 'postlora_self_hosted_provider', 'sanitize_key', 'ollama_native' );
 		if ( ! isset( $self_presets[ $self_provider ] ) ) {
 			$self_provider = 'ollama_native';
 		}
 		update_option( 'postlora_self_hosted_provider', $self_provider );
-		update_option( 'postlora_self_hosted_url', esc_url_raw( $post_str( 'postlora_self_hosted_url' ) ) );
-		update_option( 'postlora_self_hosted_model', sanitize_text_field( $post_str( 'postlora_self_hosted_model' ) ) );
-		$new_local_key = sanitize_text_field( $post_str( 'postlora_self_hosted_key' ) );
+		update_option( 'postlora_self_hosted_url', $post_val( 'postlora_self_hosted_url', 'esc_url_raw' ) );
+		update_option( 'postlora_self_hosted_model', $post_val( 'postlora_self_hosted_model', 'sanitize_text_field' ) );
+		$new_local_key = $post_val( 'postlora_self_hosted_key', 'sanitize_text_field' );
 		if ( '' !== $new_local_key ) {
 			update_option( 'postlora_self_hosted_key_enc', Postlora_Security::encrypt_secret( $new_local_key ) );
 		}
 
 		// Optional Paid Managed AI ($8/mo or $79/yr) via postlora-api.kintlora.com.
-		update_option( 'postlora_managed_endpoint', esc_url_raw( $post_str( 'postlora_managed_endpoint', POSTLORA_MANAGED_DEFAULT_ENDPOINT ) ) );
-		update_option( 'postlora_managed_store_id', sanitize_text_field( $post_str( 'postlora_managed_store_id' ) ) );
-		$new_managed_secret = sanitize_text_field( $post_str( 'postlora_managed_secret' ) );
+		update_option( 'postlora_managed_endpoint', $post_val( 'postlora_managed_endpoint', 'esc_url_raw', POSTLORA_MANAGED_DEFAULT_ENDPOINT ) );
+		update_option( 'postlora_managed_store_id', $post_val( 'postlora_managed_store_id', 'sanitize_text_field' ) );
+		$new_managed_secret = $post_val( 'postlora_managed_secret', 'sanitize_text_field' );
 		if ( '' !== $new_managed_secret ) {
 			update_option( 'postlora_managed_secret_enc', Postlora_Security::encrypt_secret( $new_managed_secret ) );
 		}
 
 		// Support, Widget Branding & Store Policy FAQ Context.
-		$brand_color = sanitize_hex_color( $post_str( 'postlora_brand_color', '#143e31' ) );
+		$brand_color = sanitize_hex_color( $post_val( 'postlora_brand_color', 'sanitize_text_field', '#143e31' ) );
 		update_option( 'postlora_brand_color', $brand_color ? $brand_color : '#143e31' );
-		update_option( 'postlora_store_policy', substr( sanitize_textarea_field( $post_str( 'postlora_store_policy' ) ), 0, 2500 ) );
-		update_option( 'postlora_fluent_support_enabled', '' !== $post_str( 'postlora_fluent_support_enabled' ) ? 1 : 0 );
-		update_option( 'postlora_handoff_email', sanitize_email( $post_str( 'postlora_handoff_email', (string) get_option( 'admin_email', '' ) ) ) );
-		update_option( 'postlora_portal_url', esc_url_raw( $post_str( 'postlora_portal_url' ) ) );
-		update_option( 'postlora_return_instructions', wp_kses_post( $post_str( 'postlora_return_instructions' ) ) );
-		update_option( 'postlora_audit_retention_days', max( 7, min( 365, absint( $post_str( 'postlora_audit_retention_days', '90' ) ) ) ) );
+		update_option( 'postlora_store_policy', substr( $post_val( 'postlora_store_policy', 'sanitize_textarea_field' ), 0, 2500 ) );
+		update_option( 'postlora_fluent_support_enabled', '' !== $post_val( 'postlora_fluent_support_enabled', 'sanitize_text_field' ) ? 1 : 0 );
+		update_option( 'postlora_handoff_email', $post_val( 'postlora_handoff_email', 'sanitize_email', (string) get_option( 'admin_email', '' ) ) );
+		update_option( 'postlora_portal_url', $post_val( 'postlora_portal_url', 'esc_url_raw' ) );
+		update_option( 'postlora_return_instructions', $post_val( 'postlora_return_instructions', 'wp_kses_post' ) );
+		update_option( 'postlora_audit_retention_days', max( 7, min( 365, absint( $post_val( 'postlora_audit_retention_days', 'sanitize_text_field', '90' ) ) ) ) );
 
 		// Optional Bot Protection (Turnstile).
-		update_option( 'postlora_turnstile_site_key', sanitize_text_field( $post_str( 'postlora_turnstile_site_key' ) ) );
-		update_option( 'postlora_turnstile_secret_key', sanitize_text_field( $post_str( 'postlora_turnstile_secret_key' ) ) );
+		update_option( 'postlora_turnstile_site_key', $post_val( 'postlora_turnstile_site_key', 'sanitize_text_field' ) );
+		update_option( 'postlora_turnstile_secret_key', $post_val( 'postlora_turnstile_secret_key', 'sanitize_text_field' ) );
 
-		$active_tab = sanitize_key( $post_str( 'postlora_active_tab', 'ai' ) );
+		$active_tab = $post_val( 'postlora_active_tab', 'sanitize_key', 'ai' );
 		if ( ! in_array( $active_tab, array( 'ai', 'widget', 'audit' ), true ) ) {
 			$active_tab = 'ai';
 		}
@@ -196,8 +258,6 @@ class Postlora_Admin_Settings {
 		$brand_color      = sanitize_hex_color( (string) get_option( 'postlora_brand_color', '#143e31' ) ) ?: '#143e31';
 		$store_policy     = (string) get_option( 'postlora_store_policy', '' );
 		$suggested_policy = self::extract_wc_policy_snippet();
-		$self_test_nonce  = wp_create_nonce( 'wp_rest' );
-		$self_test_url    = rest_url( 'postlora/v1/admin/self-test' );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only tab selector for navigation.
 		$active_tab       = isset( $_GET['tab'] ) ? sanitize_key( (string) wp_unslash( $_GET['tab'] ) ) : 'ai';
 		if ( ! in_array( $active_tab, array( 'ai', 'widget', 'audit' ), true ) ) {
@@ -209,7 +269,7 @@ class Postlora_Admin_Settings {
 			<h1><?php esc_html_e( 'Postlora for WooCommerce', 'postlora-for-woocommerce' ); ?> <span style="font-size:13px;font-weight:400;color:#64748b;">by Kintlora Studio · v<?php echo esc_html( POSTLORA_VERSION ); ?></span></h1>
 
 			<?php // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only post-redirect status notice. ?>
-			<?php if ( ! empty( $_GET['updated'] ) ) : ?>
+			<?php if ( isset( $_GET['updated'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['updated'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Postlora settings saved.', 'postlora-for-woocommerce' ); ?></p></div>
 			<?php endif; ?>
 
@@ -245,7 +305,10 @@ class Postlora_Admin_Settings {
 					<?php esc_html_e( 'Widget & Guardrails', 'postlora-for-woocommerce' ); ?>
 				</a>
 				<a href="<?php echo esc_url( add_query_arg( 'tab', 'audit', $tab_base_url ) ); ?>" class="nav-tab<?php echo 'audit' === $active_tab ? ' nav-tab-active' : ''; ?>" data-postlora-tab="audit">
-					<?php echo esc_html( sprintf( '%s (%d)', __( 'Audit Log', 'postlora-for-woocommerce' ), count( $recent_logs ) ) ); ?>
+					<?php
+					/* translators: %d: Number of recent audit log entries. */
+					echo esc_html( sprintf( __( 'Audit Log (%d)', 'postlora-for-woocommerce' ), count( $recent_logs ) ) );
+					?>
 				</a>
 			</nav>
 
@@ -345,7 +408,7 @@ class Postlora_Admin_Settings {
 						<td>
 							<input type="url" name="postlora_managed_endpoint" value="<?php echo esc_attr( (string) get_option( 'postlora_managed_endpoint', POSTLORA_MANAGED_DEFAULT_ENDPOINT ) ); ?>" class="regular-text" placeholder="https://postlora-api.kintlora.com">
 							<br>
-							<input type="text" name="postlora_managed_store_id" value="<?php echo esc_attr( (string) get_option( 'postlora_managed_store_id', '' ) ); ?>" class="regular-text" style="margin-top:6px;" placeholder="Store ID (from kintlora.com/app/postlora)">
+							<input type="text" name="postlora_managed_store_id" value="<?php echo esc_attr( (string) get_option( 'postlora_managed_store_id', '' ) ); ?>" class="regular-text" style="margin-top:6px;" placeholder="<?php esc_attr_e( 'Store ID (from kintlora.com/app/postlora)', 'postlora-for-woocommerce' ); ?>">
 							<br>
 							<input type="password" name="postlora_managed_secret" value="" class="regular-text" style="margin-top:6px;" placeholder="<?php echo $has_managed_sec ? esc_attr__( 'HMAC Secret saved (leave blank to keep)', 'postlora-for-woocommerce' ) : esc_attr__( 'HMAC Secret', 'postlora-for-woocommerce' ); ?>" autocomplete="new-password">
 							<p class="description">
@@ -407,7 +470,7 @@ class Postlora_Admin_Settings {
 					</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Self-Service Portal URL (Optional Override)', 'postlora-for-woocommerce' ); ?></th>
-						<td><input type="url" name="postlora_portal_url" value="<?php echo esc_attr( (string) get_option( 'postlora_portal_url', '' ) ); ?>" class="regular-text" placeholder="Auto-detected from Kintlora if blank"></td>
+						<td><input type="url" name="postlora_portal_url" value="<?php echo esc_attr( (string) get_option( 'postlora_portal_url', '' ) ); ?>" class="regular-text" placeholder="<?php esc_attr_e( 'Auto-detected from Kintlora if blank', 'postlora-for-woocommerce' ); ?>"></td>
 					</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Return Shipping Instructions', 'postlora-for-woocommerce' ); ?></th>
@@ -422,9 +485,9 @@ class Postlora_Admin_Settings {
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Optional Bot Protection (Turnstile)', 'postlora-for-woocommerce' ); ?></th>
 						<td>
-							<input type="text" name="postlora_turnstile_site_key" value="<?php echo esc_attr( (string) get_option( 'postlora_turnstile_site_key', '' ) ); ?>" class="regular-text" placeholder="Turnstile Site Key (optional)">
+							<input type="text" name="postlora_turnstile_site_key" value="<?php echo esc_attr( (string) get_option( 'postlora_turnstile_site_key', '' ) ); ?>" class="regular-text" placeholder="<?php esc_attr_e( 'Turnstile Site Key (optional)', 'postlora-for-woocommerce' ); ?>">
 							<br>
-							<input type="password" name="postlora_turnstile_secret_key" value="<?php echo esc_attr( (string) get_option( 'postlora_turnstile_secret_key', '' ) ); ?>" class="regular-text" style="margin-top:6px;" placeholder="Turnstile Secret Key (optional)" autocomplete="new-password">
+							<input type="password" name="postlora_turnstile_secret_key" value="<?php echo esc_attr( (string) get_option( 'postlora_turnstile_secret_key', '' ) ); ?>" class="regular-text" style="margin-top:6px;" placeholder="<?php esc_attr_e( 'Turnstile Secret Key (optional)', 'postlora-for-woocommerce' ); ?>" autocomplete="new-password">
 						</td>
 					</tr>
 				</table>
@@ -471,175 +534,6 @@ class Postlora_Admin_Settings {
 			</table>
 			</div>
 		</div>
-		<script>
-		(function(){
-			var tabLinks = document.querySelectorAll('a[data-postlora-tab]');
-			var tabPanels = document.querySelectorAll('[data-postlora-panel]');
-			var tabInput = document.getElementById('postlora-active-tab-input');
-			var saveBar = document.getElementById('postlora-save-bar');
-			function activateTab(tab, updateHistory) {
-				tabLinks.forEach(function(link){
-					var isActive = link.getAttribute('data-postlora-tab') === tab;
-					link.classList.toggle('nav-tab-active', isActive);
-				});
-				tabPanels.forEach(function(panel){
-					panel.style.display = panel.getAttribute('data-postlora-panel') === tab ? '' : 'none';
-				});
-				if (tabInput) tabInput.value = tab;
-				if (saveBar) saveBar.style.display = tab === 'audit' ? 'none' : '';
-				if (updateHistory && window.history && window.history.replaceState) {
-					var url = new URL(window.location.href);
-					url.searchParams.set('tab', tab);
-					url.searchParams.delete('updated');
-					window.history.replaceState(null, '', url.toString());
-				}
-			}
-			tabLinks.forEach(function(link){
-				link.addEventListener('click', function(ev){
-					ev.preventDefault();
-					activateTab(link.getAttribute('data-postlora-tab') || 'ai', true);
-				});
-			});
-
-			var modeRadios = document.querySelectorAll('input[name="postlora_ai_mode"]');
-			var modeRows = document.querySelectorAll('tr[data-postlora-mode-row]');
-			var out = document.getElementById('postlora-self-test-out');
-			function syncModeRows() {
-				var active = 'byom_cloud';
-				modeRadios.forEach(function(r){ if (r.checked) active = r.value; });
-				modeRows.forEach(function(row){
-					row.style.display = row.getAttribute('data-postlora-mode-row') === active ? '' : 'none';
-				});
-			}
-			modeRadios.forEach(function(r){
-				r.addEventListener('change', function(){
-					syncModeRows();
-					if (out) out.textContent = '';
-				});
-			});
-			syncModeRows();
-
-			var byomPresets = <?php echo wp_json_encode( $byom_presets ); ?>;
-			var byomProviderSel = document.getElementById('postlora-byom-provider');
-			var byomBaseUrlInput = document.getElementById('postlora-byom-base-url');
-			var byomModelInput = document.getElementById('postlora-byom-model');
-			var byomProtoBadge = document.getElementById('postlora-byom-protocol-badge');
-			var protoLabelAnthropic = <?php echo wp_json_encode( __( 'Protocol: Native Anthropic Messages API (/v1/messages)', 'postlora-for-woocommerce' ) ); ?>;
-			var protoLabelOpenAI = <?php echo wp_json_encode( __( 'Protocol: OpenAI-Compatible (/chat/completions)', 'postlora-for-woocommerce' ) ); ?>;
-			function syncByomProtocolBadge() {
-				if (!byomProtoBadge) return;
-				var key = byomProviderSel ? byomProviderSel.value : 'openai';
-				var urlVal = byomBaseUrlInput ? (byomBaseUrlInput.value || '').trim().toLowerCase() : '';
-				var isAnthropic = key === 'anthropic' || urlVal.indexOf('api.anthropic.com') !== -1 || /\/messages\/?$/.test(urlVal);
-				byomProtoBadge.textContent = isAnthropic ? protoLabelAnthropic : protoLabelOpenAI;
-				byomProtoBadge.style.background = isAnthropic ? '#fef3c7' : '#eef2ff';
-				byomProtoBadge.style.color = isAnthropic ? '#92400e' : '#3730a3';
-			}
-			if (byomProviderSel) {
-				byomProviderSel.addEventListener('change', function(){
-					var preset = byomPresets[byomProviderSel.value];
-					if (preset && preset.base_url && byomBaseUrlInput) {
-						byomBaseUrlInput.value = preset.base_url;
-					}
-					if (preset && preset.default_model && byomModelInput) {
-						byomModelInput.value = preset.default_model;
-					}
-					syncByomProtocolBadge();
-					if (out) out.textContent = '';
-				});
-			}
-			if (byomBaseUrlInput) {
-				byomBaseUrlInput.addEventListener('input', syncByomProtocolBadge);
-			}
-			syncByomProtocolBadge();
-
-			var selfPresets = <?php echo wp_json_encode( $self_presets ); ?>;
-			var selfProviderSel = document.getElementById('postlora-self-hosted-provider');
-			var selfUrlInput = document.getElementById('postlora-self-hosted-url');
-			var selfModelInput = document.getElementById('postlora-self-hosted-model');
-			var selfProtoBadge = document.getElementById('postlora-self-hosted-protocol-badge');
-			var protoLabelOllama = <?php echo wp_json_encode( __( 'Protocol: Native Ollama API (/api/chat)', 'postlora-for-woocommerce' ) ); ?>;
-			var protoLabelOpenAIV1 = <?php echo wp_json_encode( __( 'Protocol: OpenAI-Compatible (/v1/chat/completions)', 'postlora-for-woocommerce' ) ); ?>;
-			function syncSelfProtocolBadge() {
-				if (!selfProtoBadge) return;
-				var key = selfProviderSel ? selfProviderSel.value : 'ollama_native';
-				var urlVal = selfUrlInput ? (selfUrlInput.value || '').trim().toLowerCase() : '';
-				var isOllama = key === 'ollama_native' || /\/api\/chat\/?$/.test(urlVal);
-				var isAnth = !isOllama && (key === 'custom_anth' || /\/messages\/?$/.test(urlVal));
-				if (isOllama) {
-					selfProtoBadge.textContent = protoLabelOllama;
-					selfProtoBadge.style.background = '#dcfce7';
-					selfProtoBadge.style.color = '#166534';
-				} else if (isAnth) {
-					selfProtoBadge.textContent = protoLabelAnthropic;
-					selfProtoBadge.style.background = '#fef3c7';
-					selfProtoBadge.style.color = '#92400e';
-				} else {
-					selfProtoBadge.textContent = protoLabelOpenAIV1;
-					selfProtoBadge.style.background = '#eef2ff';
-					selfProtoBadge.style.color = '#3730a3';
-				}
-			}
-			if (selfProviderSel) {
-				selfProviderSel.addEventListener('change', function(){
-					var preset = selfPresets[selfProviderSel.value];
-					if (preset && preset.base_url && selfUrlInput) {
-						selfUrlInput.value = preset.base_url;
-					}
-					if (preset && preset.default_model && selfModelInput) {
-						selfModelInput.value = preset.default_model;
-					}
-					syncSelfProtocolBadge();
-					if (out) out.textContent = '';
-				});
-			}
-			if (selfUrlInput) {
-				selfUrlInput.addEventListener('input', syncSelfProtocolBadge);
-			}
-			syncSelfProtocolBadge();
-
-			var btn = document.getElementById('postlora-self-test-btn');
-			if (btn && out) {
-				btn.addEventListener('click', function(){
-					btn.disabled = true;
-					out.style.color = '#475569';
-					out.textContent = 'Running self-test...';
-					fetch(<?php echo wp_json_encode( $self_test_url ); ?>, {
-						method: 'POST',
-						headers: { 'X-WP-Nonce': <?php echo wp_json_encode( $self_test_nonce ); ?> }
-					}).then(function(r){ return r.json(); }).then(function(d){
-						out.style.color = d.ok ? '#15803d' : '#b91c1c';
-						out.textContent = d.message || (d.ok ? 'Passed' : 'Failed');
-					}).catch(function(e){
-						out.style.color = '#b91c1c';
-						out.textContent = e.message || 'Network error';
-					}).finally(function(){ btn.disabled = false; });
-				});
-			}
-
-			var colorInput = document.getElementById('postlora-brand-color');
-			var colorHex = document.getElementById('postlora-brand-color-hex');
-			var colorReset = document.getElementById('postlora-brand-color-reset');
-			if (colorInput && colorHex) {
-				colorInput.addEventListener('input', function(){ colorHex.textContent = colorInput.value; });
-			}
-			if (colorReset && colorInput && colorHex) {
-				colorReset.addEventListener('click', function(){
-					colorInput.value = '#143e31';
-					colorHex.textContent = '#143e31';
-				});
-			}
-
-			var importBtn = document.getElementById('postlora-import-policy-btn');
-			var policyBox = document.getElementById('postlora-store-policy');
-			var suggestedPolicy = <?php echo wp_json_encode( $suggested_policy ); ?>;
-			if (importBtn && policyBox && suggestedPolicy) {
-				importBtn.addEventListener('click', function(){
-					policyBox.value = suggestedPolicy;
-				});
-			}
-		})();
-		</script>
 		<?php
 	}
 

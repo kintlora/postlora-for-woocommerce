@@ -13,7 +13,7 @@
   z-index: 9998;
 }
 
-.pl-launcher {
+#postlora-widget-root .pl-launcher {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -29,12 +29,12 @@
   transition: transform 0.15s ease, filter 0.15s ease;
 }
 
-.pl-launcher:hover {
+#postlora-widget-root .pl-launcher:hover {
   transform: translateY(-1px);
   filter: brightness(1.06);
 }
 
-.pl-panel {
+#postlora-widget-root .pl-panel {
   width: min(380px, calc(100vw - 24px));
   height: min(560px, calc(100vh - 96px));
   background: var(--pl-bg);
@@ -47,7 +47,7 @@
   overflow: hidden;
 }
 
-.pl-header {
+#postlora-widget-root .pl-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -56,18 +56,18 @@
   color: var(--pl-accent-fg);
 }
 
-.pl-header-title {
+#postlora-widget-root .pl-header-title {
   font-size: 14px;
   font-weight: 600;
 }
 
-.pl-header-actions {
+#postlora-widget-root .pl-header-actions {
   display: flex;
   gap: 8px;
   align-items: center;
 }
 
-.pl-header-btn {
+#postlora-widget-root .pl-header-btn {
   border: 1px solid rgba(255, 255, 255, 0.28);
   background: transparent;
   color: var(--pl-accent-fg);
@@ -77,7 +77,7 @@
   cursor: pointer;
 }
 
-.pl-disclosure {
+#postlora-widget-root .pl-disclosure {
   background: #f1f5f9;
   color: var(--pl-muted);
   font-size: 11px;
@@ -86,7 +86,7 @@
   border-bottom: 1px solid var(--pl-border);
 }
 
-.pl-messages {
+#postlora-widget-root .pl-messages {
   flex: 1 1 auto;
   overflow-y: auto;
   padding: 12px;
@@ -95,7 +95,7 @@
   gap: 10px;
 }
 
-.pl-msg {
+#postlora-widget-root .pl-msg {
   max-width: 88%;
   padding: 9px 12px;
   border-radius: 10px;
@@ -105,26 +105,26 @@
   word-break: break-word;
 }
 
-.pl-msg-bot {
+#postlora-widget-root .pl-msg-bot {
   align-self: flex-start;
   background: var(--pl-surface);
   border: 1px solid var(--pl-border);
 }
 
-.pl-msg-user {
+#postlora-widget-root .pl-msg-user {
   align-self: flex-end;
   background: var(--pl-accent);
   color: var(--pl-accent-fg);
 }
 
-.pl-quick-actions {
+#postlora-widget-root .pl-quick-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 2px;
 }
 
-.pl-quick-chip {
+#postlora-widget-root .pl-quick-chip {
   appearance: none;
   border: 1px solid var(--pl-border);
   background: #ffffff;
@@ -138,13 +138,13 @@
   transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 
-.pl-quick-chip:hover {
+#postlora-widget-root .pl-quick-chip:hover {
   border-color: var(--pl-accent);
   background: var(--pl-accent);
   color: var(--pl-accent-fg);
 }
 
-.pl-card {
+#postlora-widget-root .pl-card {
   border: 1px solid var(--pl-border);
   border-radius: 10px;
   background: #ffffff;
@@ -155,14 +155,14 @@
   font-size: 13px;
 }
 
-.pl-card h4 {
+#postlora-widget-root .pl-card h4 {
   margin: 0;
   font-size: 13.5px;
   font-weight: 600;
 }
 
-.pl-card input,
-.pl-card textarea {
+#postlora-widget-root .pl-card input,
+#postlora-widget-root .pl-card textarea {
   width: 100%;
   box-sizing: border-box;
   border: 1px solid var(--pl-border);
@@ -171,7 +171,7 @@
   font-size: 13px;
 }
 
-.pl-btn {
+#postlora-widget-root .pl-btn {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -186,12 +186,12 @@
   text-decoration: none;
 }
 
-.pl-btn-secondary {
+#postlora-widget-root .pl-btn-secondary {
   background: #e2e8f0;
   color: var(--pl-ink);
 }
 
-.pl-input-row {
+#postlora-widget-root .pl-input-row {
   display: flex;
   gap: 8px;
   padding: 10px;
@@ -199,7 +199,7 @@
   background: var(--pl-bg);
 }
 
-.pl-input-row input {
+#postlora-widget-root .pl-input-row input {
   flex: 1 1 auto;
   border: 1px solid var(--pl-border);
   border-radius: 8px;

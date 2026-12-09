@@ -291,6 +291,7 @@ class Postlora_Local_LLM {
 	 *
 	 * @param array<string, mixed>|null $verified_order Verified order summary (or null).
 	 * @param array<string, mixed>      $store_flags    Store capability flags (no raw URLs injected).
+	 * @param string                    $store_policy   Optional merchant store policy & FAQ snippet.
 	 * @return string
 	 */
 	public static function build_system_prompt( $verified_order, array $store_flags, $store_policy = '' ) {
@@ -473,6 +474,9 @@ class Postlora_Local_LLM {
 			),
 		);
 		foreach ( array_slice( $messages, -10 ) as $msg ) {
+			if ( ! is_array( $msg ) ) {
+				continue;
+			}
 			$role    = in_array( $msg['role'] ?? '', array( 'user', 'assistant' ), true ) ? $msg['role'] : 'user';
 			$content = sanitize_textarea_field( substr( (string) ( $msg['content'] ?? '' ), 0, 1200 ) );
 			if ( '' !== $content ) {

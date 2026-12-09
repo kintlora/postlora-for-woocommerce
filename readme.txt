@@ -36,14 +36,21 @@ Open-source EN/DE/JA/ZH AI support for WooCommerce. Free BYOM/Ollama; optional $
   * Human handoff with mandatory guest email capture, automatic **Fluent Support** detection & native ticket creation (falls back to merchant email when Fluent Support is not installed), plus the `postlora_human_handoff` WordPress action hook for custom helpdesk webhooks.
   * Append-only local audit log with CSV export and native WordPress GDPR personal data export/erasure hooks.
 
-== External Services ==
+= External Services =
 
-Postlora makes **zero external requests by default** until you explicitly configure a model mode:
+Postlora makes **zero external requests by default** until you explicitly configure a model mode or optional anti-bot protection:
 
-* **BYOM Cloud API Mode (Opt-in)**: When you configure your own API endpoint (e.g., OpenAI, Anthropic, Google Gemini, Mistral), chat messages and minimal verified order context are sent directly from your WordPress server to the provider URL you entered.
-* **Self-Hosted Open-Weight Mode (Opt-in)**: Connects directly from your WordPress server to your own Ollama / llama.cpp / vLLM endpoint. Zero data leaves your infrastructure.
-* **Optional Managed AI Mode (Opt-in)**: Only when you explicitly enable Managed AI and enter your Kintlora Studio Store ID & Secret, the storefront chat widget connects to `https://postlora-api.kintlora.com` (operated by Kintlora Studio with zero inference data retention and EU-region operational storage). See [Privacy Policy](https://kintlora.com/privacy) and [Terms](https://kintlora.com/terms).
-* **Optional Cloudflare Turnstile (Opt-in)**: Only loaded when you configure Turnstile keys for anti-bot verification.
+* **BYOM Cloud API Mode (Opt-in)**: When you choose BYOM Cloud API mode and enter your own API key and endpoint URL, customer chat messages, optional store policy context, and minimal verified order summaries (order number, status, line items, and tracking — never passwords or payment details) are sent directly from your WordPress server to the provider URL you configured whenever a shopper sends a chat message or you run the admin self-test. Built-in convenience presets are provided for:
+  * **OpenAI** (`https://api.openai.com`) — [Terms](https://openai.com/policies/terms-of-use) | [Privacy](https://openai.com/policies/privacy-policy)
+  * **Anthropic** (`https://api.anthropic.com`) — [Terms](https://www.anthropic.com/legal/commercial-terms) | [Privacy](https://www.anthropic.com/legal/privacy)
+  * **Google Gemini** (`https://generativelanguage.googleapis.com`) — [Terms](https://ai.google.dev/gemini-api/terms) | [Privacy](https://policies.google.com/privacy)
+  * **Mistral AI** (`https://api.mistral.ai`) — [Terms](https://mistral.ai/terms/) | [Privacy](https://mistral.ai/privacy/)
+  * **OpenRouter** (`https://openrouter.ai`) — [Terms](https://openrouter.ai/terms) | [Privacy](https://openrouter.ai/privacy)
+  * **DeepSeek** (`https://api.deepseek.com`) — [Terms](https://cdn.deepseek.com/policies/en-US/deepseek-terms-of-use.html) | [Privacy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)
+  * **Groq** (`https://api.groq.com`) — [Terms](https://groq.com/terms-of-use/) | [Privacy](https://groq.com/privacy-policy/)
+* **Self-Hosted Open-Weight Mode (Opt-in)**: Connects directly from your WordPress server to your own Ollama, llama.cpp, vLLM, or LM Studio endpoint. Zero data is sent to third-party services.
+* **Optional Managed AI Mode (Opt-in)**: Only when you explicitly enable Managed AI and enter your Kintlora Studio Store ID & HMAC Secret, the storefront chat widget and admin self-test connect to `https://postlora-api.kintlora.com` (operated by Kintlora Studio with zero inference data retention and EU-region operational storage). Data sent: chat messages, optional store policy text, and HMAC-signed verified order summaries when a shopper chats. See [Privacy Policy](https://kintlora.com/privacy) and [Terms](https://kintlora.com/terms).
+* **Optional Cloudflare Turnstile (Opt-in)**: Only when you explicitly configure Turnstile Site & Secret keys, your WordPress server calls `https://challenges.cloudflare.com/turnstile/v0/siteverify` during order verification code requests to validate the Turnstile challenge token and visitor IP address. See [Cloudflare Terms](https://www.cloudflare.com/terms/) and [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/).
 
 == Installation ==
 
@@ -51,6 +58,20 @@ Postlora makes **zero external requests by default** until you explicitly config
 2. Activate the plugin and go to **WooCommerce → Postlora**.
 3. Choose **Free BYOM Cloud API**, **Free Self-Hosted (Ollama / llama.cpp)**, or **Optional Managed AI**, then click **Run Connectivity & Tool-Calling Self-Test**.
 4. (Optional) Install the free **Kintlora for WooCommerce** plugin to enable item-level returns, 110% Store Credit offers, and EU 2023/2673 withdrawal routing.
+
+== Frequently Asked Questions ==
+
+= Does Postlora require a paid subscription or Kintlora account? =
+
+No. BYOM Cloud API mode and Self-Hosted Open-Weight mode (Ollama, llama.cpp, vLLM, LM Studio) are 100% free with zero license gates, zero conversation limits imposed by us, and zero data sent to Kintlora servers. Managed AI is completely optional.
+
+= Does Postlora send data to external servers by default? =
+
+No. Postlora makes zero external network requests until you explicitly configure an AI provider or optional Cloudflare Turnstile keys.
+
+= Do I need Kintlora for WooCommerce installed? =
+
+No. Postlora works standalone for verified order & shipment tracking (WISMO), Store Policy FAQs, and human handoff (email or Fluent Support). Installing the free Kintlora for WooCommerce plugin automatically unlocks item-level partial returns, 110% instant Store Credit offers, and EU 2023/2673 withdrawal routing.
 
 == Changelog ==
 

@@ -257,6 +257,7 @@
             summary: prefillSummary || "",
             reason_code: reasonCode || "customer_request",
             order_id: state.verifiedOrder ? state.verifiedOrder.order_id : 0,
+            access_token: state.accessToken || "",
             conversation_id: state.bootstrap.conversation_id,
           }),
         });
@@ -286,7 +287,9 @@
   }
 
   function renderLinkCard(title, desc, btnLabel, url) {
-    var link = el("a", { class: "pl-btn", href: url, target: "_blank", rel: "noopener noreferrer" }, [btnLabel]);
+    var safeUrl = typeof url === "string" && /^https?:\/\//i.test(url.trim()) ? url.trim() : "";
+    if (!safeUrl) return;
+    var link = el("a", { class: "pl-btn", href: safeUrl, target: "_blank", rel: "noopener noreferrer" }, [btnLabel]);
     appendCard(el("div", { class: "pl-card" }, [el("h4", null, [title]), desc ? el("div", null, [desc]) : null, link]));
   }
 

@@ -44,7 +44,9 @@ class Postlora_Orders {
 				$matches = wc_get_orders(
 					array(
 						'limit'      => 1,
+						// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Fallback lookup for custom sequential order numbers.
 						'meta_key'   => $meta_key,
+						// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Fallback lookup for custom sequential order numbers.
 						'meta_value' => $clean,
 					)
 				);
@@ -230,7 +232,7 @@ class Postlora_Orders {
 			$detected_id = (int) $wpdb->get_var(
 				$wpdb->prepare(
 					"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'page' AND post_status = 'publish' AND post_content LIKE %s ORDER BY ID ASC LIMIT 1",
-					'%[kintlora_portal%'
+					'%' . $wpdb->esc_like( '[kintlora_portal' ) . '%'
 				)
 			);
 			if ( $detected_id > 0 ) {

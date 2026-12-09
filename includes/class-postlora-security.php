@@ -365,6 +365,7 @@ class Postlora_Security {
 			'exp'      => time() + 900,
 			'payload'  => $payload,
 		);
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Base64url encoding of signed HMAC-SHA256 JSON payload.
 		$encoded   = rtrim( strtr( base64_encode( wp_json_encode( $envelope, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) ), '+/', '-_' ), '=' );
 		$signature = hash_hmac( 'sha256', $encoded, $secret );
 
@@ -395,9 +396,11 @@ class Postlora_Security {
 			$tag        = '';
 			$ciphertext = openssl_encrypt( $plain, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag );
 			if ( false !== $ciphertext ) {
+				// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Encoding binary AES-256-GCM IV, auth tag, and ciphertext for option storage.
 				return 'v1:' . base64_encode( $iv . $tag . $ciphertext );
 			}
 		}
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Fallback encoding when OpenSSL AES-256-GCM is unavailable.
 		return 'b64:' . base64_encode( $plain );
 	}
 
@@ -413,6 +416,7 @@ class Postlora_Security {
 			return '';
 		}
 		if ( 0 === strpos( $stored, 'v1:' ) && function_exists( 'openssl_decrypt' ) ) {
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Decoding stored AES-256-GCM ciphertext payload.
 			$raw = base64_decode( substr( $stored, 3 ), true );
 			if ( false !== $raw && strlen( $raw ) > 28 ) {
 				$key        = hash( 'sha256', wp_salt( 'auth' ) . '|postlora-secret-v1', true );
@@ -424,6 +428,7 @@ class Postlora_Security {
 			}
 		}
 		if ( 0 === strpos( $stored, 'b64:' ) ) {
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Decoding fallback stored API secret.
 			$plain = base64_decode( substr( $stored, 4 ), true );
 			return false !== $plain ? $plain : '';
 		}

@@ -347,7 +347,12 @@ class Postlora_REST_API {
 			return $guard;
 		}
 
-		if ( ! Postlora_Orders::is_kintlora_active() || ! method_exists( 'Kintlora_REST_API', 'accept_instant_credit' ) ) {
+		if (
+			! Postlora_Orders::is_kintlora_active()
+			|| ! method_exists( 'Kintlora_REST_API', 'accept_instant_credit' )
+			|| ! class_exists( 'Kintlora_Security' )
+			|| ! method_exists( 'Kintlora_Security', 'permission_check_credit_offer' )
+		) {
 			return new WP_Error( 'postlora_credit_unavailable', __( 'Instant store credit is not available.', 'postlora-for-woocommerce' ), array( 'status' => 400 ) );
 		}
 
@@ -443,12 +448,13 @@ class Postlora_REST_API {
 			return $guard;
 		}
 
-		$guest_email     = strtolower( sanitize_email( (string) $request->get_param( 'email' ) ) );
-		$note            = sanitize_textarea_field( substr( (string) $request->get_param( 'note' ), 0, 1000 ) );
-		$summary         = sanitize_textarea_field( substr( (string) $request->get_param( 'summary' ), 0, 1000 ) );
-		$reason_code     = sanitize_key( (string) $request->get_param( 'reason_code' ) ) ?: 'customer_request';
-		$order_id        = absint( $request->get_param( 'order_id' ) );
-		$conversation_id = sanitize_text_field( (string) $request->get_param( 'conversation_id' ) );
+		$guest_email      = strtolower( sanitize_email( (string) $request->get_param( 'email' ) ) );
+		$note             = sanitize_textarea_field( substr( (string) $request->get_param( 'note' ), 0, 1000 ) );
+		$summary          = sanitize_textarea_field( substr( (string) $request->get_param( 'summary' ), 0, 1000 ) );
+		$reason_code      = sanitize_key( (string) $request->get_param( 'reason_code' ) ) ?: 'customer_request';
+		$claimed_order_id = absint( $request->get_param( 'order_id' ) );
+		$access_token     = sanitize_text_field( (string) $request->get_param( 'access_token' ) );
+		$conversation_id  = sanitize_text_field( (string) $request->get_param( 'conversation_id' ) );
 
 		if ( '' === $guest_email || ! is_email( $guest_email ) ) {
 			return new WP_Error(
@@ -456,6 +462,22 @@ class Postlora_REST_API {
 				__( 'Please provide a valid email address so our support team can reply to you.', 'postlora-for-woocommerce' ),
 				array( 'status' => 400 )
 			);
+		}
+
+		// Prevent IDOR: only bind an order to the handoff if ownership is cryptographically or session-verified.
+		$order_id  = 0;
+		$order_obj = null;
+		if ( $claimed_order_id > 0 ) {
+			$candidate = wc_get_order( $claimed_order_id );
+			if ( $candidate instanceof WC_Order ) {
+				$email_matches = strtolower( (string) $candidate->get_billing_email() ) === $guest_email;
+				$is_verified   = ( '' !== $access_token && Postlora_Security::verify_session_token( $access_token, (int) $candidate->get_id(), $guest_email ) )
+					|| ( is_user_logged_in() && $email_matches && ( current_user_can( 'manage_woocommerce' ) || (int) $candidate->get_customer_id() === get_current_user_id() ) );
+				if ( $is_verified ) {
+					$order_id  = (int) $candidate->get_id();
+					$order_obj = $candidate;
+				}
+			}
 		}
 
 		$ticket_id = 'PL-' . strtoupper( substr( hash( 'sha256', $conversation_id . '|' . microtime( true ) ), 0, 8 ) );
@@ -480,8 +502,7 @@ class Postlora_REST_API {
 			)
 		);
 
-		$order_obj  = $order_id ? wc_get_order( $order_id ) : null;
-		$fs_ticket  = self::maybe_create_fluent_support_ticket(
+		$fs_ticket = self::maybe_create_fluent_support_ticket(
 			array(
 				'fallback_ticket_id' => $ticket_id,
 				'email'              => $guest_email,
