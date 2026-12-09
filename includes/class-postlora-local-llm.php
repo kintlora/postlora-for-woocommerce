@@ -439,7 +439,7 @@ class Postlora_Local_LLM {
 	 * @return array<string, mixed>|WP_Error
 	 */
 	public static function run_turn( array $messages, $verified_order, $wc_order, $lang = 'en' ) {
-		$mode     = (string) get_option( 'postlora_ai_mode', 'byom_cloud' );
+		$mode     = Postlora_Security::ai_mode();
 		$provider = sanitize_key( (string) get_option( 'postlora_byom_provider', '' ) );
 		$endpoint = trim( (string) get_option( 'postlora_byom_base_url', '' ) );
 		$model    = trim( (string) get_option( 'postlora_byom_model', '' ) );
@@ -972,7 +972,7 @@ class Postlora_Local_LLM {
 	 * @return array<string, mixed>
 	 */
 	public static function run_self_test() {
-		$mode = (string) get_option( 'postlora_ai_mode', 'byom_cloud' );
+		$mode = Postlora_Security::ai_mode();
 		if ( 'managed' === $mode ) {
 			$signed = Postlora_Security::sign_managed_payload( array( 'ping' => true ) );
 			if ( null === $signed ) {
@@ -981,7 +981,7 @@ class Postlora_Local_LLM {
 					'message' => __( 'Managed AI Store ID and Secret are not configured yet.', 'postlora-for-woocommerce' ),
 				);
 			}
-			$endpoint = rtrim( (string) get_option( 'postlora_managed_endpoint', POSTLORA_MANAGED_DEFAULT_ENDPOINT ), '/' );
+			$endpoint = Postlora_Security::managed_endpoint();
 			$res      = wp_safe_remote_post(
 				$endpoint . '/v1/ping',
 				array(

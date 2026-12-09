@@ -9,6 +9,20 @@ if ( ! defined( 'ABSPATH' ) ) {
  * and local at-rest encryption for merchant BYOM API keys.
  */
 class Postlora_Security {
+	/** An explicitly selected AI backend takes precedence over the shared store default. */
+	public static function ai_mode() {
+		$selected = (string) get_option( 'postlora_ai_mode', '' );
+		if ( '' !== $selected ) {
+			return $selected;
+		}
+		return Kintlora_Store_Connection::credentials( 'postlora' ) ? 'managed' : 'byom_cloud';
+	}
+
+	public static function managed_endpoint() {
+		return Kintlora_Store_Connection::configured() ? POSTLORA_MANAGED_DEFAULT_ENDPOINT
+			: rtrim( (string) get_option( 'postlora_managed_endpoint', POSTLORA_MANAGED_DEFAULT_ENDPOINT ), '/' );
+	}
+
 
 	const HONEYPOT_FIELD      = 'postlora_website';
 	const OTP_TTL_SECONDS     = 900;  // 15 minutes.
@@ -353,8 +367,9 @@ class Postlora_Security {
 	 * @return array<string, mixed>|null
 	 */
 	public static function sign_managed_payload( array $payload ) {
-		$store_id = trim( (string) get_option( 'postlora_managed_store_id', '' ) );
-		$secret   = self::decrypt_secret( (string) get_option( 'postlora_managed_secret_enc', '' ) );
+		$shared   = Kintlora_Store_Connection::credentials( 'postlora' );
+		$store_id = null === $shared ? trim( (string) get_option( 'postlora_managed_store_id', '' ) ) : ( $shared['id'] ?? '' );
+		$secret   = null === $shared ? self::decrypt_secret( (string) get_option( 'postlora_managed_secret_enc', '' ) ) : ( $shared['secret'] ?? '' );
 		if ( '' === $store_id || '' === $secret ) {
 			return null;
 		}

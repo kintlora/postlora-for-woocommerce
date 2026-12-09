@@ -116,7 +116,7 @@ class Postlora_REST_API {
 	 */
 	public static function bootstrap( WP_REST_Request $request ) {
 		$lang = Postlora_I18n::normalize_lang( (string) $request->get_param( 'lang' ) );
-		$mode = (string) get_option( 'postlora_ai_mode', 'byom_cloud' );
+		$mode = Postlora_Security::ai_mode();
 
 		try {
 			$conversation_id = 'pl_' . bin2hex( random_bytes( 12 ) );
@@ -127,7 +127,7 @@ class Postlora_REST_API {
 		$managed_ticket   = null;
 		$managed_endpoint = '';
 		if ( 'managed' === $mode ) {
-			$managed_endpoint = rtrim( (string) get_option( 'postlora_managed_endpoint', POSTLORA_MANAGED_DEFAULT_ENDPOINT ), '/' );
+			$managed_endpoint = Postlora_Security::managed_endpoint();
 			$store_policy     = substr( trim( (string) get_option( 'postlora_store_policy', '' ) ), 0, 2500 );
 			$managed_ticket   = Postlora_Security::sign_managed_payload(
 				array(
@@ -217,7 +217,7 @@ class Postlora_REST_API {
 
 		$summary = Postlora_Orders::build_verified_order_summary( $order );
 		$signed  = null;
-		if ( 'managed' === (string) get_option( 'postlora_ai_mode', 'byom_cloud' ) ) {
+		if ( 'managed' === Postlora_Security::ai_mode() ) {
 			$signed = Postlora_Security::sign_managed_payload(
 				array(
 					'type'            => 'verified_order_context',
@@ -403,7 +403,7 @@ class Postlora_REST_API {
 			return $guard;
 		}
 
-		$mode = (string) get_option( 'postlora_ai_mode', 'byom_cloud' );
+		$mode = Postlora_Security::ai_mode();
 		if ( 'managed' === $mode ) {
 			return new WP_Error( 'postlora_managed_mode', __( 'Store is configured for Managed AI streaming.', 'postlora-for-woocommerce' ), array( 'status' => 400 ) );
 		}

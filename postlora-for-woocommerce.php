@@ -23,6 +23,9 @@ define( 'POSTLORA_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'POSTLORA_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'POSTLORA_MANAGED_DEFAULT_ENDPOINT', 'https://postlora-api.kintlora.com' );
 
+if ( ! class_exists( 'Kintlora_Store_Connection', false ) ) {
+	require_once POSTLORA_PLUGIN_DIR . 'includes/class-kintlora-store-connection.php';
+}
 require_once POSTLORA_PLUGIN_DIR . 'includes/class-postlora-i18n.php';
 require_once POSTLORA_PLUGIN_DIR . 'includes/class-postlora-audit.php';
 require_once POSTLORA_PLUGIN_DIR . 'includes/class-postlora-security.php';

@@ -19,7 +19,6 @@ class Postlora_Audit {
 
 	public static function activate() {
 		self::create_tables();
-		add_option( 'postlora_ai_mode', 'byom_cloud' );
 		add_option( 'postlora_widget_enabled', 1 );
 		add_option( 'postlora_hide_on_checkout', 1 );
 		add_option( 'postlora_enable_wismo', 1 );
@@ -94,7 +93,7 @@ class Postlora_Audit {
 				'order_id'        => ! empty( $entry['order_id'] ) ? absint( $entry['order_id'] ) : null,
 				'email_hash'      => $email_hash,
 				'event_type'      => sanitize_key( (string) ( $entry['event_type'] ?? 'event' ) ),
-				'ai_mode'         => sanitize_key( (string) ( $entry['ai_mode'] ?? get_option( 'postlora_ai_mode', 'byom_cloud' ) ) ),
+				'ai_mode'         => sanitize_key( (string) ( $entry['ai_mode'] ?? Postlora_Security::ai_mode() ) ),
 				'auth_method'     => sanitize_key( (string) ( $entry['auth_method'] ?? 'none' ) ),
 				'payload_json'    => wp_json_encode( $payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
 				'created_at'      => current_time( 'mysql', true ),

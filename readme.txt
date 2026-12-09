@@ -49,7 +49,7 @@ Postlora makes **zero external requests by default** until you explicitly config
   * **DeepSeek** (`https://api.deepseek.com`) — [Terms](https://cdn.deepseek.com/policies/en-US/deepseek-terms-of-use.html) | [Privacy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)
   * **Groq** (`https://api.groq.com`) — [Terms](https://groq.com/terms-of-use/) | [Privacy](https://groq.com/privacy-policy/)
 * **Self-Hosted Open-Weight Mode (Opt-in)**: Connects directly from your WordPress server to your own Ollama, llama.cpp, vLLM, or LM Studio endpoint. Zero data is sent to third-party services.
-* **Optional Managed AI Mode (Opt-in)**: Only when you explicitly enable Managed AI and enter your Kintlora Studio Store ID & HMAC Secret, the storefront chat widget and admin self-test connect to `https://postlora-api.kintlora.com` (operated by Kintlora Studio with zero inference data retention and EU-region operational storage). Data sent: chat messages, optional store policy text, and HMAC-signed verified order summaries when a shopper chats. See [Privacy Policy](https://kintlora.com/privacy) and [Terms](https://kintlora.com/terms).
+* **Optional Managed AI Mode (Opt-in)**: When you enable Managed AI on a connected store or manually configure its Store ID and HMAC secret, the storefront chat widget and admin self-test connect to `https://postlora-api.kintlora.com` (operated by Kintlora Studio with zero inference data retention and EU-region operational storage). Data sent: chat messages, optional store policy text, and HMAC-signed verified order summaries when a shopper chats. See [Privacy Policy](https://kintlora.com/privacy) and [Terms](https://kintlora.com/terms).
 * **Optional Cloudflare Turnstile (Opt-in)**: Only when you explicitly configure Turnstile Site & Secret keys, your WordPress server calls `https://challenges.cloudflare.com/turnstile/v0/siteverify` during order verification code requests to validate the Turnstile challenge token and visitor IP address. See [Cloudflare Terms](https://www.cloudflare.com/terms/) and [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/).
 
 == Installation ==
@@ -58,6 +58,7 @@ Postlora makes **zero external requests by default** until you explicitly config
 2. Activate the plugin and go to **WooCommerce → Postlora**.
 3. Choose **Free BYOM Cloud API**, **Free Self-Hosted (Ollama / llama.cpp)**, or **Optional Managed AI**, then click **Run Connectivity & Tool-Calling Self-Test**.
 4. (Optional) Install the free **Kintlora for WooCommerce** plugin to enable item-level returns, 110% Store Credit offers, and EU 2023/2673 withdrawal routing.
+5. For the optional shared store connection, add this site in https://kintlora.com/app and enter the connection key once in **WooCommerce → Kintlora connection**. WordPress sends the site URL and key over HTTPS to https://kintlora.com/api/v1/woocommerce-stores/connection for the enabled products’ credentials.
 
 == Frequently Asked Questions ==
 

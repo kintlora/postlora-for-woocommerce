@@ -233,7 +233,7 @@ class Postlora_Admin_Settings {
 			return;
 		}
 
-		$mode             = (string) get_option( 'postlora_ai_mode', 'byom_cloud' );
+		$mode             = Postlora_Security::ai_mode();
 		$byom_presets     = Postlora_Local_LLM::get_byom_presets();
 		$byom_base_url    = (string) get_option( 'postlora_byom_base_url', 'https://api.openai.com/v1' );
 		$byom_provider    = (string) get_option( 'postlora_byom_provider', '' );
@@ -406,14 +406,14 @@ class Postlora_Admin_Settings {
 					<tr data-postlora-mode-row="managed"<?php echo 'managed' === $mode ? '' : ' style="display:none;"'; ?>>
 						<th scope="row"><?php esc_html_e( 'Managed AI Connection', 'postlora-for-woocommerce' ); ?></th>
 						<td>
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=kintlora-store-connection' ) ); ?>"><?php esc_html_e( 'Connect this WooCommerce site to Kintlora', 'postlora-for-woocommerce' ); ?></a>
+							<details><summary><?php esc_html_e( 'Manual credentials', 'postlora-for-woocommerce' ); ?></summary>
 							<input type="url" name="postlora_managed_endpoint" value="<?php echo esc_attr( (string) get_option( 'postlora_managed_endpoint', POSTLORA_MANAGED_DEFAULT_ENDPOINT ) ); ?>" class="regular-text" placeholder="https://postlora-api.kintlora.com">
 							<br>
 							<input type="text" name="postlora_managed_store_id" value="<?php echo esc_attr( (string) get_option( 'postlora_managed_store_id', '' ) ); ?>" class="regular-text" style="margin-top:6px;" placeholder="<?php esc_attr_e( 'Store ID (from kintlora.com/app/postlora)', 'postlora-for-woocommerce' ); ?>">
 							<br>
 							<input type="password" name="postlora_managed_secret" value="" class="regular-text" style="margin-top:6px;" placeholder="<?php echo $has_managed_sec ? esc_attr__( 'HMAC Secret saved (leave blank to keep)', 'postlora-for-woocommerce' ) : esc_attr__( 'HMAC Secret', 'postlora-for-woocommerce' ); ?>" autocomplete="new-password">
-							<p class="description">
-								<a href="https://kintlora.com/app/postlora" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Pair your stores (100 free pilot convs/mo) or subscribe for up to 100 stores & unlimited chats ($79/yr or $8/mo) at kintlora.com/app/postlora', 'postlora-for-woocommerce' ); ?></a>
-							</p>
+							</details>
 						</td>
 					</tr>
 				</table>
