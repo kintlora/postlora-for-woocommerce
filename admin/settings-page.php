@@ -410,7 +410,7 @@ class Postlora_Admin_Settings {
 							<details><summary><?php esc_html_e( 'Manual credentials', 'postlora-for-woocommerce' ); ?></summary>
 							<input type="url" name="postlora_managed_endpoint" value="<?php echo esc_attr( (string) get_option( 'postlora_managed_endpoint', POSTLORA_MANAGED_DEFAULT_ENDPOINT ) ); ?>" class="regular-text" placeholder="https://postlora-api.kintlora.com">
 							<br>
-							<input type="text" name="postlora_managed_store_id" value="<?php echo esc_attr( (string) get_option( 'postlora_managed_store_id', '' ) ); ?>" class="regular-text" style="margin-top:6px;" placeholder="<?php esc_attr_e( 'Store ID (from kintlora.com/app/postlora)', 'postlora-for-woocommerce' ); ?>">
+							<input type="text" name="postlora_managed_store_id" value="<?php echo esc_attr( (string) get_option( 'postlora_managed_store_id', '' ) ); ?>" class="regular-text" style="margin-top:6px;" placeholder="<?php esc_attr_e( 'Store ID (from Postlora plugin settings in Cloud Console)', 'postlora-for-woocommerce' ); ?>">
 							<br>
 							<input type="password" name="postlora_managed_secret" value="" class="regular-text" style="margin-top:6px;" placeholder="<?php echo $has_managed_sec ? esc_attr__( 'HMAC Secret saved (leave blank to keep)', 'postlora-for-woocommerce' ) : esc_attr__( 'HMAC Secret', 'postlora-for-woocommerce' ); ?>" autocomplete="new-password">
 							</details>

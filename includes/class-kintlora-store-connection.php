@@ -166,7 +166,7 @@ final class Kintlora_Store_Connection {
 					sprintf(
 						/* translators: %s: link to Kintlora WooCommerce stores dashboard */
 						__( 'Connect this WooCommerce site once for Kintlora Returns Cloud and Postlora Managed AI. Manage products in %s.', 'postlora-for-woocommerce' ),
-						'<a href="https://kintlora.com/app" target="_blank" rel="noopener noreferrer">' . esc_html__( 'WooCommerce stores', 'postlora-for-woocommerce' ) . '</a>'
+						'<a href="https://kintlora.com/console/stores" target="_blank" rel="noopener noreferrer">' . esc_html__( 'WooCommerce stores', 'postlora-for-woocommerce' ) . '</a>'
 					),
 					array(
 						'a' => array(

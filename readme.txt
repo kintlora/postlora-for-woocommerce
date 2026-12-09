@@ -58,7 +58,7 @@ Postlora makes **zero external requests by default** until you explicitly config
 2. Activate the plugin and go to **WooCommerce → Postlora**.
 3. Choose **Free BYOM Cloud API**, **Free Self-Hosted (Ollama / llama.cpp)**, or **Optional Managed AI**, then click **Run Connectivity & Tool-Calling Self-Test**.
 4. (Optional) Install the free **Kintlora for WooCommerce** plugin to enable item-level returns, 110% Store Credit offers, and EU 2023/2673 withdrawal routing.
-5. For the optional shared store connection, add this site in https://kintlora.com/app and enter the connection key once in **WooCommerce → Kintlora connection**. WordPress sends the site URL and key over HTTPS to https://kintlora.com/api/v1/woocommerce-stores/connection for the enabled products’ credentials.
+5. For the optional shared store connection, add this site in https://kintlora.com/console/stores and enter the connection key once in **WooCommerce → Kintlora connection**. WordPress sends the site URL and key over HTTPS to https://kintlora.com/api/v1/woocommerce-stores/connection for the enabled products’ credentials.
 
 == Frequently Asked Questions ==
 
