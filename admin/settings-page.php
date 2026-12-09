@@ -273,8 +273,8 @@ class Postlora_Admin_Settings {
 								</label>
 								<label style="display:block;">
 									<input type="radio" name="postlora_ai_mode" value="managed" <?php checked( $mode, 'managed' ); ?>>
-									<strong><?php esc_html_e( 'Managed AI by Kintlora Studio — Unlimited Stores & Chats ($79/yr or $8/mo)', 'postlora-for-woocommerce' ); ?></strong>
-									<span class="description"><?php esc_html_e( 'Zero API key or server needed. Unlimited WooCommerce stores and unlimited conversations under one flat-rate account, zero inference retention, EU operational storage. Includes 100 free pilot conversations/month (1 store) when paired.', 'postlora-for-woocommerce' ); ?></span>
+									<strong><?php esc_html_e( 'Managed AI by Kintlora Studio — Up to 100 Stores & Unlimited Chats ($79/yr or $8/mo)', 'postlora-for-woocommerce' ); ?></strong>
+									<span class="description"><?php esc_html_e( 'Zero API key or server needed. Up to 100 WooCommerce stores and unlimited conversations under one flat-rate account, zero inference retention, EU operational storage. Includes 100 free pilot conversations/month (1 store) when paired.', 'postlora-for-woocommerce' ); ?></span>
 								</label>
 							</fieldset>
 						</td>
@@ -349,7 +349,7 @@ class Postlora_Admin_Settings {
 							<br>
 							<input type="password" name="postlora_managed_secret" value="" class="regular-text" style="margin-top:6px;" placeholder="<?php echo $has_managed_sec ? esc_attr__( 'HMAC Secret saved (leave blank to keep)', 'postlora-for-woocommerce' ) : esc_attr__( 'HMAC Secret', 'postlora-for-woocommerce' ); ?>" autocomplete="new-password">
 							<p class="description">
-								<a href="https://kintlora.com/app/postlora" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Pair your stores (100 free pilot convs/mo) or subscribe for unlimited stores & chats ($79/yr or $8/mo) at kintlora.com/app/postlora', 'postlora-for-woocommerce' ); ?></a>
+								<a href="https://kintlora.com/app/postlora" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Pair your stores (100 free pilot convs/mo) or subscribe for up to 100 stores & unlimited chats ($79/yr or $8/mo) at kintlora.com/app/postlora', 'postlora-for-woocommerce' ); ?></a>
 							</p>
 						</td>
 					</tr>

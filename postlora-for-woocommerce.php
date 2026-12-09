@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Postlora for WooCommerce
  * Plugin URI:        https://kintlora.com/products/postlora
- * Description:       Open-source multilingual (EN/DE/JA/ZH) AI post-purchase support for WooCommerce. Free forever with your own AI API key (BYOM) or self-hosted open-weight models (Ollama / llama.cpp) with zero data sent to our servers, plus optional flat-rate Managed AI ($79/yr or $8/mo, unlimited stores & conversations) by Kintlora Studio.
+ * Description:       Open-source multilingual (EN/DE/JA/ZH) AI post-purchase support for WooCommerce. Free forever with your own AI API key (BYOM) or self-hosted open-weight models (Ollama / llama.cpp) with zero data sent to our servers, plus optional flat-rate Managed AI ($79/yr or $8/mo, up to 100 stores & unlimited conversations) by Kintlora Studio.
  * Version:           0.1.0
  * Requires at least: 6.4
  * Requires PHP:      8.0

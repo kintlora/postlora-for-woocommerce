@@ -8,7 +8,7 @@ Stable tag: 0.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Open-source EN/DE/JA/ZH AI support for WooCommerce. Free BYOM/Ollama; optional $79/yr ($8/mo) unlimited stores & chats Managed AI.
+Open-source EN/DE/JA/ZH AI support for WooCommerce. Free BYOM/Ollama; optional $79/yr ($8/mo) Managed AI (up to 100 stores & unlimited chats).
 
 == Description ==
 
@@ -19,9 +19,9 @@ Open-source EN/DE/JA/ZH AI support for WooCommerce. Free BYOM/Ollama; optional $
 1. **Free Forever — Bring Your Own Model (BYOM) or Self-Hosted Open-Weight Models ($0)**
    * Connect your own Cloud API with 1-click presets — OpenAI, Anthropic (Claude native Messages API), Google Gemini, Mistral EU, OpenRouter, DeepSeek, Groq, or any OpenAI-compatible gateway — or your own self-hosted **Ollama / llama.cpp / vLLM** server.
    * **Zero data sent to Kintlora servers.** No license checks, no account required, no conversation limits imposed by us.
-2. **Optional Managed AI by Kintlora Studio — Unlimited Stores & Chats ($79/year or $8/month)**
+2. **Optional Managed AI by Kintlora Studio — Up to 100 Stores & Unlimited Chats ($79/year or $8/month)**
    * Zero API key setup, zero server maintenance, EU-region operational storage and zero inference data retention (never used for model training).
-   * **Unlimited WooCommerce stores & unlimited conversations/messages** under one flat-rate account — zero per-site fees, zero silent overages (automated anti-abuse burst protection only). Starts with 100 free pilot conversations/month (1 store) when paired.
+   * **Up to 100 WooCommerce stores & unlimited conversations/messages** under one flat-rate account — zero per-site fees, zero silent overages (automated anti-abuse burst protection only). Starts with 100 free pilot conversations/month (1 store) when paired.
 
 = Core Features (EN / DE / JA / ZH) =
 
