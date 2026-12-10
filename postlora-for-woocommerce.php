@@ -57,6 +57,13 @@ add_action(
 		add_action( 'init', array( 'Postlora_Audit', 'maybe_upgrade' ) );
 		Postlora_Audit::init_privacy_hooks();
 		Postlora_REST_API::init();
+		// Non-production environments can opt into an external private evaluation adapter.
+		$eval_adapter = getenv( 'POSTLORA_EVAL_ADAPTER_PATH' );
+		if ( in_array( wp_get_environment_type(), array( 'local', 'development', 'staging' ), true )
+			&& getenv( 'POSTLORA_EVAL_TOKEN' ) && is_string( $eval_adapter ) && '' !== $eval_adapter && is_file( $eval_adapter ) ) {
+			require_once $eval_adapter;
+			Postlora_Eval_API::init();
+		}
 		Postlora_Widget::init();
 		Postlora_Admin_Settings::init();
 	}
