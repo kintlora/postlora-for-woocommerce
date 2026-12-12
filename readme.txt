@@ -2,45 +2,42 @@
 Contributors: kintlora
 Tags: woocommerce, ai support, order tracking, returns, chatbot
 Requires at least: 6.4
-Tested up to: 7.2
+Tested up to: 7.1
 Requires PHP: 8.0
 Stable tag: 0.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Open-source EN/DE/JA/ZH AI support for WooCommerce. Free BYOM/Ollama; optional $79/yr ($8/mo) Managed AI (up to 100 stores & unlimited chats).
+AI order support for WooCommerce in four languages. Verify orders, share tracking and answer FAQs with your own model or optional Managed AI.
 
 == Description ==
 
-**Postlora for WooCommerce** (by [Kintlora Studio](https://kintlora.com/products/postlora)) is a lightweight, guardrailed AI post-purchase support assistant built specifically for WooCommerce stores.
+[Postlora for WooCommerce](https://kintlora.com/products/postlora) by Kintlora helps shoppers track orders, check store policies and reach a person in English, German, Japanese and Chinese. It works independently of the returns plugin.
 
-= Two Ways to Run =
+= Order support =
 
-1. **Free Forever — Bring Your Own Model (BYOM) or Self-Hosted Open-Weight Models ($0)**
-   * Connect your own Cloud API with 1-click presets — OpenAI, Anthropic (Claude native Messages API), Google Gemini, Mistral EU, OpenRouter, DeepSeek, Groq, or any OpenAI-compatible gateway — or your own self-hosted **Ollama / llama.cpp / vLLM** server.
-   * **Zero data sent to Kintlora servers.** No license checks, no account required, no conversation limits imposed by us.
-2. **Optional Managed AI by Kintlora Studio — Up to 100 Stores & Unlimited Chats ($79/year or $8/month)**
-   * Zero API key setup, zero server maintenance, EU-region operational storage and zero inference data retention (never used for model training).
-   * **Up to 100 WooCommerce stores & unlimited conversations/messages** under one flat-rate account — zero per-site fees, zero silent overages (automated anti-abuse burst protection only). Starts with 100 free pilot conversations/month (1 store) when paired.
+* Verify access before sharing order details. Postlora supports signed-in order owners, WooCommerce order keys and single-use six-digit email codes.
+* Read order status and tracking details from WooCommerce, including WooCommerce Shipment Tracking, Advanced Shipment Tracking (AST), AfterShip and Kintlora tracking fields.
+* Add policy text or import it from your WooCommerce terms or privacy page. Pick your widget color and set the handoff email address. The widget identifies itself as AI and is hidden at checkout by default.
+* Hand off to Fluent Support or your store email. The `postlora_human_handoff` action supports custom integrations.
+* Review local audit events, export CSV files and use WordPress personal data export and erasure tools.
 
-= Core Features (EN / DE / JA / ZH) =
+= Optional returns and store credit =
 
-* **Cryptographic Order Ownership Verification**: Never exposes order details on bare order number + email/postcode alone. Supports logged-in order owners, WooCommerce `order_key`, and single-use 6-digit email OTP verification.
-* **Standalone Live Order & Shipment Tracking (WISMO)**: Reads WooCommerce order status and tracking numbers from WooCommerce Shipment Tracking, AST, AfterShip, Kintlora, and generic meta (supports EU, US, and JP carriers including DHL, UPS, FedEx, USPS, DPD, Royal Mail, Yamato, Japan Post, and Sagawa).
-* **Automatic Integration with Kintlora for WooCommerce**: When [Kintlora for WooCommerce](https://wordpress.org/plugins/kintlora-for-woocommerce/) is active, Postlora automatically unlocks deterministic item-level partial returns (with a two-phase Confirm button card), 110% instant Store Credit offers, damage photo portal links, and EU Directive 2023/2673 (`§ 356a BGB`) statutory withdrawal routing.
-* **Store Policy & FAQ Context + Theme Branding + Quick Chips**: Paste your shipping/return policy (or 1-click import from your WooCommerce Terms/Privacy page) to answer general FAQs with zero vector-DB setup, match your brand accent color with automatic WCAG contrast, and offer 1-click first-screen quick buttons (Track / Return / Human).
-* **Built-In Compliance & Storefront Safety**:
-  * First-interaction AI disclosure compliant with EU AI Act Article 50 (EN/DE/JA/ZH).
-  * Automatically hidden on Checkout pages by default and positioned cleanly above EU withdrawal footer bars.
-  * Full-page cache safe (async uncached bootstrap — safe with WP Rocket, LiteSpeed, and full-page caches).
-  * Human handoff with mandatory guest email capture, automatic **Fluent Support** detection & native ticket creation (falls back to merchant email when Fluent Support is not installed), plus the `postlora_human_handoff` WordPress action hook for custom helpdesk webhooks.
-  * Append-only local audit log with CSV export and native WordPress GDPR personal data export/erasure hooks.
+Install [Kintlora for WooCommerce](https://wordpress.org/plugins/kintlora-for-woocommerce/) to let shoppers review and confirm eligible item-level returns. Configure the returns portal and EU withdrawal page in that plugin to route photo claims and withdrawal requests.
+
+Instant credit depends on the store’s rules. Enable Auto-Approve and Instant Self-Service Credit in **WooCommerce → Kintlora** and review the credit setting in **Postlora → Widget & Guardrails**. Auto-Approve is off by default. The merchant sets the amount limit and bonus. For example, a 10% bonus turns an eligible $50 return into a $55 store credit coupon if the shopper accepts.
+
+= AI options =
+
+* **Your cloud API or self-hosted model** — Use the free plugin without a Kintlora account. Your provider or hosting costs apply. See the [Ollama setup and Docker Compose example](https://github.com/kintlora/postlora-for-woocommerce#self-hosting).
+* **Postlora Managed AI** — The free pilot covers one store and 100 conversations per month. A paid plan covers up to 100 stores for $79/year or $8/month with no monthly conversation quota. Per-conversation and per-store rate limits apply to both. Kintlora Returns Cloud is enabled and billed separately.
 
 = External Services =
 
-Postlora makes **zero external requests by default** until you explicitly configure a model mode or optional anti-bot protection:
+The model receives recent chat messages, store policy text if configured and, after verification, an order summary. The summary can include order number, status, dates, item names, quantities, amounts, destination city and country, tracking and return eligibility. The provider depends on your selected mode.
 
-* **BYOM Cloud API Mode (Opt-in)**: When you choose BYOM Cloud API mode and enter your own API key and endpoint URL, customer chat messages, optional store policy context, and minimal verified order summaries (order number, status, line items, and tracking — never passwords or payment details) are sent directly from your WordPress server to the provider URL you configured whenever a shopper sends a chat message or you run the admin self-test. Built-in convenience presets are provided for:
+* **Bring your own model (BYOM)** — When a shopper chats, WordPress sends the context directly to your chosen API. The self-test sends a sample question and your configured policy to that endpoint. Provider presets include the following services.
   * **OpenAI** (`https://api.openai.com`) — [Terms](https://openai.com/policies/terms-of-use) | [Privacy](https://openai.com/policies/privacy-policy)
   * **Anthropic** (`https://api.anthropic.com`) — [Terms](https://www.anthropic.com/legal/commercial-terms) | [Privacy](https://www.anthropic.com/legal/privacy)
   * **Google Gemini** (`https://generativelanguage.googleapis.com`) — [Terms](https://ai.google.dev/gemini-api/terms) | [Privacy](https://policies.google.com/privacy)
@@ -48,33 +45,33 @@ Postlora makes **zero external requests by default** until you explicitly config
   * **OpenRouter** (`https://openrouter.ai`) — [Terms](https://openrouter.ai/terms) | [Privacy](https://openrouter.ai/privacy)
   * **DeepSeek** (`https://api.deepseek.com`) — [Terms](https://cdn.deepseek.com/policies/en-US/deepseek-terms-of-use.html) | [Privacy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)
   * **Groq** (`https://api.groq.com`) — [Terms](https://groq.com/terms-of-use/) | [Privacy](https://groq.com/privacy-policy/)
-* **Self-Hosted Open-Weight Mode (Opt-in)**: Connects directly from your WordPress server to your own Ollama, llama.cpp, vLLM, or LM Studio endpoint. Zero data is sent to third-party services.
-* **Optional Managed AI & Shared Store Connection (Opt-in)**: Only when you explicitly connect your site via **WooCommerce → Kintlora connection** or manually configure a Store ID and HMAC secret, WordPress connects to `https://kintlora.com/api/v1/woocommerce-stores/connection` (sending the site URL and connection key to fetch or disconnect enabled product credentials) and the storefront chat widget and admin self-test connect to `https://postlora-api.kintlora.com` (operated by Kintlora Studio with zero inference data retention and EU-region operational storage). Data sent during chat: chat messages, optional store policy text, and HMAC-signed verified order summaries. See [Privacy Policy](https://kintlora.com/privacy) and [Terms](https://kintlora.com/terms).
-* **Optional Cloudflare Turnstile (Opt-in)**: Only when you explicitly configure Turnstile Site & Secret keys, your WordPress server calls `https://challenges.cloudflare.com/turnstile/v0/siteverify` during order verification code requests to validate the Turnstile challenge token and visitor IP address. See [Cloudflare Terms](https://www.cloudflare.com/terms/) and [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/).
+* **Self-hosted model** — WordPress sends the same types of chat and self-test requests directly to the Ollama, llama.cpp, vLLM, LM Studio or compatible endpoint you configure.
+* **Shared store connection** — When you connect WordPress in **WooCommerce → Kintlora connection**, WordPress sends the site URL and connection key over HTTPS to `https://kintlora.com/api/v1/woocommerce-stores/connection` to fetch and refresh credentials for enabled products or disconnect the site. This connection is optional for BYOM and self-hosted models.
+* **Managed AI** — With Managed AI enabled, the widget sends chat messages, a signed session ticket with site, language and optional policy details, and any signed verified order summary to `https://postlora-api.kintlora.com`. The admin self-test sends a signed connectivity check. Existing installations using manual credentials can use their configured endpoint. See [Kintlora’s Privacy Policy](https://kintlora.com/privacy) and [Terms](https://kintlora.com/terms).
+* **Cloudflare Turnstile** — If you configure both keys, the order verification code endpoint requires a Turnstile token. Only enable this with a storefront integration that supplies the token. WordPress sends the token, secret and visitor IP address when available to `https://challenges.cloudflare.com/turnstile/v0/siteverify` for validation. See [Cloudflare Terms](https://www.cloudflare.com/terms/) and [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/).
 
 == Installation ==
 
-1. Upload `postlora-for-woocommerce` to `/wp-content/plugins/` or install via WordPress Plugins screen.
-2. Activate the plugin and go to **WooCommerce → Postlora**.
-3. Choose **Free BYOM Cloud API**, **Free Self-Hosted (Ollama / llama.cpp)**, or **Optional Managed AI**, then click **Run Connectivity & Tool-Calling Self-Test**.
-4. (Optional) Install the free **Kintlora for WooCommerce** plugin to enable item-level returns, 110% Store Credit offers, and EU 2023/2673 withdrawal routing.
-5. For the optional shared store connection, add this site in https://kintlora.com/console/stores and enter the connection key once in **WooCommerce → Kintlora connection**. WordPress sends the site URL and key over HTTPS to https://kintlora.com/api/v1/woocommerce-stores/connection for the enabled products’ credentials.
+1. With WooCommerce 8.8+ active, install the plugin in `/wp-content/plugins/postlora-for-woocommerce/` and activate it. See the [installation guide](https://github.com/kintlora/postlora-for-woocommerce#installation).
+2. For BYOM or self-hosting, open **WooCommerce → Postlora → AI Provider** and configure your endpoint, model and any required key. Skip to step 4.
+3. For Managed AI, add or select your site in [WooCommerce stores](https://kintlora.com/console/stores) and enable **Postlora Managed AI**. Reuse an existing WordPress connection. For a new connection, click **Connect WordPress** and paste the key in **WooCommerce → Kintlora connection**. Then choose **Managed AI** in **WooCommerce → Postlora → AI Provider**.
+4. Click **Save Postlora Settings** before running the self-test. Review **Widget & Guardrails**, save your settings and try an order lookup.
 
 == Frequently Asked Questions ==
 
-= Does Postlora require a paid subscription or Kintlora account? =
+= Do I need a Kintlora account or subscription? =
 
-No. BYOM Cloud API mode and Self-Hosted Open-Weight mode (Ollama, llama.cpp, vLLM, LM Studio) are 100% free with zero license gates, zero conversation limits imposed by us, and zero data sent to Kintlora servers. Managed AI is completely optional.
+You can connect your own model without either. Managed AI requires a Kintlora account and can start with the free pilot.
 
-= Does Postlora send data to external servers by default? =
+= Do I need the returns plugin? =
 
-No. Postlora makes zero external network requests until you explicitly configure an AI provider or optional Cloudflare Turnstile keys.
+Postlora handles tracking, policy questions and human handoff on its own. Add Kintlora for WooCommerce for return submissions, eligible credit offers and withdrawal links.
 
-= Do I need Kintlora for WooCommerce installed? =
+= Why does the Managed AI self-test fail after I connect WordPress? =
 
-No. Postlora works standalone for verified order & shipment tracking (WISMO), Store Policy FAQs, and human handoff (email or Fluent Support). Installing the free Kintlora for WooCommerce plugin automatically unlocks item-level partial returns, 110% instant Store Credit offers, and EU 2023/2673 withdrawal routing.
+Check that Postlora Managed AI is enabled for this store. If it shows Setup pending, select Retry setup in WooCommerce stores. Refresh the connection in WordPress, save your AI provider choice and test again.
 
 == Changelog ==
 
 = 0.1.0 =
-* Initial MVP release: 4-language (EN/DE/JA/ZH) widget & admin UI, cryptographic OTP order verification, standalone WISMO tracking, Kintlora returns & EU withdrawal bridge, free local PHP BYOM/Ollama orchestrator, optional Managed AI mode, and GDPR-ready audit logs.
+* Initial release with a four-language chat widget, verified order tracking, policy answers, human handoff, local audit logs and optional Kintlora returns integration.

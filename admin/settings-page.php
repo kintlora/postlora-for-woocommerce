@@ -266,7 +266,7 @@ class Postlora_Admin_Settings {
 		$tab_base_url     = admin_url( 'admin.php?page=postlora-settings' );
 		?>
 		<div class="wrap">
-			<h1><?php esc_html_e( 'Postlora for WooCommerce', 'postlora-for-woocommerce' ); ?> <span style="font-size:13px;font-weight:400;color:#64748b;">by Kintlora Studio · v<?php echo esc_html( POSTLORA_VERSION ); ?></span></h1>
+			<h1><?php esc_html_e( 'Postlora for WooCommerce', 'postlora-for-woocommerce' ); ?> <span style="font-size:13px;font-weight:400;color:#64748b;">by Kintlora · v<?php echo esc_html( POSTLORA_VERSION ); ?></span></h1>
 
 			<?php // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only post-redirect status notice. ?>
 			<?php if ( isset( $_GET['updated'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['updated'] ) ) ) : ?>
@@ -282,12 +282,12 @@ class Postlora_Admin_Settings {
 			</div>
 
 			<div class="card" style="max-width:960px;padding:14px 18px;margin-bottom:18px;">
-				<strong><?php esc_html_e( 'Kintlora Integration Status:', 'postlora-for-woocommerce' ); ?></strong>
+				<strong><?php esc_html_e( 'Kintlora for WooCommerce', 'postlora-for-woocommerce' ); ?></strong><br>
 				<?php if ( $kintlora_active ) : ?>
-					<span style="color:#15803d;font-weight:600;"><?php esc_html_e( 'Detected & Connected — Item-level partial returns, 110% Store Credit, and EU 2023/2673 withdrawal routing are unlocked.', 'postlora-for-woocommerce' ); ?></span>
+					<span style="color:#15803d;font-weight:600;"><?php esc_html_e( 'Active. Your return policy controls eligible items and credit offers. Withdrawal links use your configured EU withdrawal page.', 'postlora-for-woocommerce' ); ?></span>
 				<?php else : ?>
-					<span style="color:#b45309;"><?php esc_html_e( 'Standalone Mode (WISMO Order Tracking & Human Handoff active). Install the free Kintlora for WooCommerce plugin to unlock item-level returns, 110% Store Credit, and EU 2023/2673 withdrawal routing.', 'postlora-for-woocommerce' ); ?></span>
-					<a class="button button-small" style="margin-left:8px;" href="<?php echo esc_url( admin_url( 'plugin-install.php?s=kintlora&tab=search&type=term' ) ); ?>"><?php esc_html_e( 'Install Free Kintlora Plugin', 'postlora-for-woocommerce' ); ?></a>
+					<span style="color:#b45309;"><?php esc_html_e( 'Optional. Postlora works on its own for order tracking, policy questions and human handoff. Add the returns plugin for item-level returns, eligible credit offers and EU withdrawal links.', 'postlora-for-woocommerce' ); ?></span>
+					<a class="button button-small" style="margin-left:8px;" href="<?php echo esc_url( admin_url( 'plugin-install.php?s=kintlora&tab=search&type=term' ) ); ?>"><?php esc_html_e( 'Find Kintlora for WooCommerce', 'postlora-for-woocommerce' ); ?></a>
 				<?php endif; ?>
 				<?php if ( $fluent_active ) : ?>
 					<div style="margin-top:8px;padding-top:8px;border-top:1px solid #e2e8f0;">
@@ -327,17 +327,17 @@ class Postlora_Admin_Settings {
 								<label style="display:block;margin-bottom:8px;">
 									<input type="radio" name="postlora_ai_mode" value="byom_cloud" <?php checked( $mode, 'byom_cloud' ); ?>>
 									<strong><?php esc_html_e( 'Free — Bring Your Own Cloud API (BYOM · $0)', 'postlora-for-woocommerce' ); ?></strong>
-									<span class="description"><?php esc_html_e( 'Runs directly from your WordPress server to OpenAI, Anthropic (Claude), Google Gemini, Mistral EU, OpenRouter, DeepSeek, Groq, or any OpenAI-compatible API. Zero data sent to Kintlora.', 'postlora-for-woocommerce' ); ?></span>
+									<span class="description"><?php esc_html_e( 'WordPress sends chat requests directly to your chosen API. Provider fees may apply. No Kintlora account required.', 'postlora-for-woocommerce' ); ?></span>
 								</label>
 								<label style="display:block;margin-bottom:8px;">
 									<input type="radio" name="postlora_ai_mode" value="self_hosted" <?php checked( $mode, 'self_hosted' ); ?>>
 									<strong><?php esc_html_e( 'Free — Self-Hosted Open-Weight Model ($0)', 'postlora-for-woocommerce' ); ?></strong>
-									<span class="description"><?php esc_html_e( 'Connect to your own Ollama (Native /api/chat or OpenAI-compatible), llama.cpp, vLLM, LM Studio, or local gateway (recommended: Qwen3 4B or Gemma 4 E4B). 100% private, zero external requests.', 'postlora-for-woocommerce' ); ?></span>
+									<span class="description"><?php esc_html_e( 'Use your own Ollama, llama.cpp, vLLM or LM Studio endpoint. Your model must support tool calling. No Kintlora account required.', 'postlora-for-woocommerce' ); ?></span>
 								</label>
 								<label style="display:block;">
 									<input type="radio" name="postlora_ai_mode" value="managed" <?php checked( $mode, 'managed' ); ?>>
-									<strong><?php esc_html_e( 'Managed AI by Kintlora Studio — Up to 100 Stores & Unlimited Chats ($79/yr or $8/mo)', 'postlora-for-woocommerce' ); ?></strong>
-									<span class="description"><?php esc_html_e( 'Zero API key or server needed. Up to 100 WooCommerce stores and unlimited conversations under one flat-rate account, zero inference retention, EU operational storage. Includes 100 free pilot conversations/month (1 store) when paired.', 'postlora-for-woocommerce' ); ?></span>
+									<strong><?php esc_html_e( 'Postlora Managed AI — optional', 'postlora-for-woocommerce' ); ?></strong>
+									<span class="description"><?php esc_html_e( 'The pilot includes one store and 100 conversations per month. For $79/year or $8/month, connect up to 100 stores with no monthly conversation quota. Session and rate limits apply to both. Billing is separate from Kintlora Returns Cloud.', 'postlora-for-woocommerce' ); ?></span>
 								</label>
 							</fieldset>
 						</td>
@@ -406,11 +406,18 @@ class Postlora_Admin_Settings {
 					<tr data-postlora-mode-row="managed"<?php echo 'managed' === $mode ? '' : ' style="display:none;"'; ?>>
 						<th scope="row"><?php esc_html_e( 'Managed AI Connection', 'postlora-for-woocommerce' ); ?></th>
 						<td>
-							<a href="<?php echo esc_url( admin_url( 'admin.php?page=kintlora-store-connection' ) ); ?>"><?php esc_html_e( 'Connect this WooCommerce site to Kintlora', 'postlora-for-woocommerce' ); ?></a>
+							<p>
+								<a href="https://kintlora.com/console/stores" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'WooCommerce stores', 'postlora-for-woocommerce' ); ?></a><br>
+								<?php esc_html_e( 'Enable Postlora Managed AI for this store. Reuse your existing WordPress connection or select Connect WordPress to get a key.', 'postlora-for-woocommerce' ); ?>
+							</p>
+							<p>
+								<a href="<?php echo esc_url( admin_url( 'admin.php?page=kintlora-store-connection' ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'WooCommerce → Kintlora connection', 'postlora-for-woocommerce' ); ?></a><br>
+								<?php esc_html_e( 'Enter the key or refresh the connection. Return here to save your provider choice and run the self-test.', 'postlora-for-woocommerce' ); ?>
+							</p>
 							<details><summary><?php esc_html_e( 'Manual credentials', 'postlora-for-woocommerce' ); ?></summary>
 							<input type="url" name="postlora_managed_endpoint" value="<?php echo esc_attr( (string) get_option( 'postlora_managed_endpoint', POSTLORA_MANAGED_DEFAULT_ENDPOINT ) ); ?>" class="regular-text" placeholder="https://postlora-api.kintlora.com">
 							<br>
-							<input type="text" name="postlora_managed_store_id" value="<?php echo esc_attr( (string) get_option( 'postlora_managed_store_id', '' ) ); ?>" class="regular-text" style="margin-top:6px;" placeholder="<?php esc_attr_e( 'Store ID (from Postlora plugin settings in Cloud Console)', 'postlora-for-woocommerce' ); ?>">
+							<input type="text" name="postlora_managed_store_id" value="<?php echo esc_attr( (string) get_option( 'postlora_managed_store_id', '' ) ); ?>" class="regular-text" style="margin-top:6px;" placeholder="<?php esc_attr_e( 'Store ID from Postlora settings in Kintlora Console', 'postlora-for-woocommerce' ); ?>">
 							<br>
 							<input type="password" name="postlora_managed_secret" value="" class="regular-text" style="margin-top:6px;" placeholder="<?php echo $has_managed_sec ? esc_attr__( 'HMAC Secret saved (leave blank to keep)', 'postlora-for-woocommerce' ) : esc_attr__( 'HMAC Secret', 'postlora-for-woocommerce' ); ?>" autocomplete="new-password">
 							</details>
@@ -418,8 +425,9 @@ class Postlora_Admin_Settings {
 					</tr>
 				</table>
 
+				<p class="description"><?php esc_html_e( 'Save Postlora Settings before testing. The test checks tool calling for your own model or connectivity for Managed AI.', 'postlora-for-woocommerce' ); ?></p>
 				<p>
-					<button type="button" id="postlora-self-test-btn" class="button button-secondary"><?php esc_html_e( 'Run Connectivity & Tool-Calling Self-Test', 'postlora-for-woocommerce' ); ?></button>
+					<button type="button" id="postlora-self-test-btn" class="button button-secondary"><?php esc_html_e( 'Run self-test', 'postlora-for-woocommerce' ); ?></button>
 					<span id="postlora-self-test-out" style="margin-left:10px;font-weight:500;"></span>
 				</p>
 				</div>
@@ -431,10 +439,11 @@ class Postlora_Admin_Settings {
 						<th scope="row"><?php esc_html_e( 'Widget & Actions', 'postlora-for-woocommerce' ); ?></th>
 						<td>
 							<label style="display:block;margin-bottom:6px;"><input type="checkbox" name="postlora_widget_enabled" value="1" <?php checked( (int) get_option( 'postlora_widget_enabled', 1 ), 1 ); ?>> <?php esc_html_e( 'Enable storefront chat widget (EN / DE / JA / ZH auto-detected)', 'postlora-for-woocommerce' ); ?></label>
-							<label style="display:block;margin-bottom:6px;"><input type="checkbox" name="postlora_hide_on_checkout" value="1" <?php checked( (int) get_option( 'postlora_hide_on_checkout', 1 ), 1 ); ?>> <?php esc_html_e( 'Hide widget on Checkout page (recommended for conversion & EU compliance)', 'postlora-for-woocommerce' ); ?></label>
+							<label style="display:block;margin-bottom:6px;"><input type="checkbox" name="postlora_hide_on_checkout" value="1" <?php checked( (int) get_option( 'postlora_hide_on_checkout', 1 ), 1 ); ?>> <?php esc_html_e( 'Hide widget at checkout', 'postlora-for-woocommerce' ); ?></label>
 							<label style="display:block;margin-bottom:6px;"><input type="checkbox" name="postlora_enable_wismo" value="1" <?php checked( (int) get_option( 'postlora_enable_wismo', 1 ), 1 ); ?>> <?php esc_html_e( 'Allow verified order & shipment tracking lookup (WISMO)', 'postlora-for-woocommerce' ); ?></label>
-							<label style="display:block;margin-bottom:6px;"><input type="checkbox" name="postlora_enable_returns" value="1" <?php checked( (int) get_option( 'postlora_enable_returns', 1 ), 1 ); ?>> <?php esc_html_e( 'Allow two-phase confirmed return submissions (requires Kintlora)', 'postlora-for-woocommerce' ); ?></label>
-							<label style="display:block;"><input type="checkbox" name="postlora_enable_credit" value="1" <?php checked( (int) get_option( 'postlora_enable_credit', 1 ), 1 ); ?>> <?php esc_html_e( 'Show instant 110% Store Credit offer button when approved by Kintlora', 'postlora-for-woocommerce' ); ?></label>
+							<label style="display:block;margin-bottom:6px;"><input type="checkbox" name="postlora_enable_returns" value="1" <?php checked( (int) get_option( 'postlora_enable_returns', 1 ), 1 ); ?>> <?php esc_html_e( 'Allow shoppers to review and confirm item-level returns (requires Kintlora for WooCommerce)', 'postlora-for-woocommerce' ); ?></label>
+							<label style="display:block;"><input type="checkbox" name="postlora_enable_credit" value="1" <?php checked( (int) get_option( 'postlora_enable_credit', 1 ), 1 ); ?>> <?php esc_html_e( 'Include instant credit eligibility in the AI order summary', 'postlora-for-woocommerce' ); ?></label>
+							<p class="description"><?php esc_html_e( 'In WooCommerce → Kintlora, enable Auto-Approve and Instant Self-Service Credit for eligible orders. Your amount limit and credit bonus apply. A 10% bonus gives a shopper $55 in credit for a $50 return.', 'postlora-for-woocommerce' ); ?></p>
 						</td>
 					</tr>
 					<tr>
@@ -451,7 +460,7 @@ class Postlora_Admin_Settings {
 						<td>
 							<textarea id="postlora-store-policy" name="postlora_store_policy" rows="5" maxlength="2500" class="large-text" placeholder="<?php esc_attr_e( 'Paste your shipping times, international delivery zones, return window, return shipping cost rules, or warranty FAQ (max 2,500 chars). Used by both BYOM/Ollama and Managed AI.', 'postlora-for-woocommerce' ); ?>"><?php echo esc_textarea( $store_policy ); ?></textarea>
 							<p class="description">
-								<?php esc_html_e( 'Answers general pre- and post-purchase policy questions accurately with zero vector-DB setup. Never overrides OTP verification or return guardrails.', 'postlora-for-woocommerce' ); ?>
+								<?php esc_html_e( 'This text is shared with your selected model for policy questions. Include only information you want shoppers to see.', 'postlora-for-woocommerce' ); ?>
 								<?php if ( '' !== $suggested_policy ) : ?>
 									<br><button type="button" id="postlora-import-policy-btn" class="button button-small" style="margin-top:6px;"><?php esc_html_e( 'Import Text from WooCommerce Terms / Privacy Page', 'postlora-for-woocommerce' ); ?></button>
 								<?php endif; ?>
@@ -485,6 +494,7 @@ class Postlora_Admin_Settings {
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Optional Bot Protection (Turnstile)', 'postlora-for-woocommerce' ); ?></th>
 						<td>
+							<p class="description"><?php esc_html_e( 'Only configure these keys if your storefront integration supplies a Turnstile token when requesting email verification codes. The built-in widget does not supply that token.', 'postlora-for-woocommerce' ); ?></p>
 							<input type="text" name="postlora_turnstile_site_key" value="<?php echo esc_attr( (string) get_option( 'postlora_turnstile_site_key', '' ) ); ?>" class="regular-text" placeholder="<?php esc_attr_e( 'Turnstile Site Key (optional)', 'postlora-for-woocommerce' ); ?>">
 							<br>
 							<input type="password" name="postlora_turnstile_secret_key" value="<?php echo esc_attr( (string) get_option( 'postlora_turnstile_secret_key', '' ) ); ?>" class="regular-text" style="margin-top:6px;" placeholder="<?php esc_attr_e( 'Turnstile Secret Key (optional)', 'postlora-for-woocommerce' ); ?>" autocomplete="new-password">

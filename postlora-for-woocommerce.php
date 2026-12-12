@@ -2,11 +2,11 @@
 /**
  * Plugin Name:       Postlora for WooCommerce
  * Plugin URI:        https://kintlora.com/products/postlora
- * Description:       Multilingual (EN/DE/JA/ZH) AI post-purchase support for WooCommerce. Free BYOM Cloud API & self-hosted Ollama/llama.cpp, plus optional Managed AI.
+ * Description:       Verify WooCommerce orders, share tracking and answer policy questions in four languages. Use your own model or optional Postlora Managed AI.
  * Version:           0.1.0
  * Requires at least: 6.4
  * Requires PHP:      8.0
- * Author:            Kintlora Studio
+ * Author:            Kintlora
  * Author URI:        https://kintlora.com
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -23,9 +23,7 @@ define( 'POSTLORA_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'POSTLORA_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'POSTLORA_MANAGED_DEFAULT_ENDPOINT', 'https://postlora-api.kintlora.com' );
 
-if ( ! class_exists( 'Kintlora_Store_Connection', false ) ) {
-	require_once POSTLORA_PLUGIN_DIR . 'includes/class-kintlora-store-connection.php';
-}
+require_once POSTLORA_PLUGIN_DIR . 'includes/class-postlora-store-connection.php';
 require_once POSTLORA_PLUGIN_DIR . 'includes/class-postlora-i18n.php';
 require_once POSTLORA_PLUGIN_DIR . 'includes/class-postlora-audit.php';
 require_once POSTLORA_PLUGIN_DIR . 'includes/class-postlora-security.php';

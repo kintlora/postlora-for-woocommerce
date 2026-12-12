@@ -1005,7 +1005,9 @@ class Postlora_Local_LLM {
 			if ( null === $signed ) {
 				return array(
 					'ok'      => false,
-					'message' => __( 'Managed AI Store ID and Secret are not configured yet.', 'postlora-for-woocommerce' ),
+					'message' => Postlora_Store_Connection::manual_paused()
+						? __( 'Manual connections are paused. In WooCommerce → Kintlora connection, reconnect WordPress or review your saved credentials and select Resume manual connections.', 'postlora-for-woocommerce' )
+						: __( 'Enable Postlora Managed AI for this store in Kintlora Console, then check WooCommerce → Kintlora connection. For manual setup, verify the Store ID and secret.', 'postlora-for-woocommerce' ),
 				);
 			}
 			$endpoint = Postlora_Security::managed_endpoint();

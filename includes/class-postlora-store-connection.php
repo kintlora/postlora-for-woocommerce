@@ -4,12 +4,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class Kintlora_Store_Connection {
+final class Postlora_Store_Connection {
 	private const OPTION   = 'kintlora_wc_connection_v1';
 	private const ENDPOINT = 'https://kintlora.com/api/v1/woocommerce-stores/connection';
+	// Keep the option non-empty so older companion plugins also fail closed after disconnect.
+	private const PAUSED = 'manual:paused';
+	private const VERSION = 2;
 
 	public static function configured() {
-		return (bool) get_option( self::OPTION, '' );
+		$saved = get_option( self::OPTION, '' );
+		return $saved && self::PAUSED !== $saved;
+	}
+
+	public static function manual_paused() {
+		return self::PAUSED === get_option( self::OPTION, '' );
 	}
 
 	private static function seal( $value ) {
@@ -48,8 +56,9 @@ final class Kintlora_Store_Connection {
 				),
 				'body'        => wp_json_encode(
 					array(
-						'site_url'   => home_url( '/' ),
-						'disconnect' => $disconnect,
+						'site_url'           => home_url( '/' ),
+						'disconnect'         => $disconnect,
+						'connection_version' => self::VERSION,
 					)
 				),
 			)
@@ -62,15 +71,17 @@ final class Kintlora_Store_Connection {
 			return new WP_Error( 'connection', sanitize_text_field( $data['error'] ?? __( 'Could not connect to Kintlora.', 'postlora-for-woocommerce' ) ) );
 		}
 		if ( $disconnect ) {
-			return true;
+			return true === ( $data['disconnected'] ?? false ) ? true : new WP_Error( 'disconnect', __( 'Cloud could not confirm disconnection.', 'postlora-for-woocommerce' ) );
 		}
 		foreach ( array( 'returns', 'postlora' ) as $product ) {
 			$row = $data[ $product ] ?? array();
-			if ( ! in_array( $row['status'] ?? '', array( 'enabled', 'disabled', 'legacy' ), true ) ||
+			if ( ! in_array( $row['status'] ?? '', array( 'enabled', 'disabled', 'pending', 'legacy' ), true ) ||
 				( 'enabled' === $row['status'] && ( empty( $row['id'] ) || empty( $row['secret'] ) ) ) ) {
 				return new WP_Error( 'connection', __( 'Kintlora returned an incomplete store configuration.', 'postlora-for-woocommerce' ) );
 			}
 		}
+		// A v1 cache may report pending setup as disabled. Refresh once on upgrade.
+		$data['connection_version'] = self::VERSION;
 		$cache = self::seal( wp_json_encode( $data ) );
 		if ( is_wp_error( $cache ) ) {
 			return $cache;
@@ -79,11 +90,13 @@ final class Kintlora_Store_Connection {
 		return $data;
 	}
 
-	/** Null preserves separately configured installations. An empty array means this product is unavailable. */
-	public static function credentials( $product, $refresh = false ) {
+	private static function configuration( $refresh = false ) {
 		$saved = get_option( self::OPTION, '' );
 		if ( ! $saved ) {
 			return null;
+		}
+		if ( self::PAUSED === $saved ) {
+			return array();
 		}
 		$key = self::open( $saved );
 		if ( ! $key ) {
@@ -95,21 +108,57 @@ final class Kintlora_Store_Connection {
 			return array();
 		}
 		$data = $cached ? json_decode( (string) self::open( $cached ), true ) : null;
-		if ( ! is_array( $data ) ) {
+		if ( self::VERSION !== ( $data['connection_version'] ?? null ) ) {
 			$data = self::request( $key );
 			if ( is_wp_error( $data ) ) {
 				set_transient( $cache_id, 'unavailable', 15 );
 				return array();
 			}
 		}
-		$row = $data[ $product ];
-		if ( 'legacy' === $row['status'] ) {
+		return $data;
+	}
+
+	/** Null preserves separately configured installations. An empty array means this product is unavailable. */
+	public static function credentials( $product, $refresh = false ) {
+		$data = self::configuration( $refresh );
+		$row  = $data[ $product ] ?? array();
+		if ( null === $data || 'legacy' === ( $row['status'] ?? '' ) ) {
 			return null;
 		}
-		return 'enabled' === $row['status'] ? $row : array();
+		return 'enabled' === ( $row['status'] ?? '' ) ? $row : array();
+	}
+
+	private static function product_statuses( $data ) {
+		$labels   = array(
+			'enabled'  => __( 'Enabled', 'postlora-for-woocommerce' ),
+			'disabled' => __( 'Not enabled', 'postlora-for-woocommerce' ),
+			'legacy'   => __( 'Uses manual credentials', 'postlora-for-woocommerce' ),
+			'pending'  => __( 'Setup pending. Choose Retry setup in WooCommerce stores, then refresh this connection.', 'postlora-for-woocommerce' ),
+		);
+		$products = array(
+			'returns'  => __( 'Kintlora Returns Cloud', 'postlora-for-woocommerce' ),
+			'postlora' => __( 'Postlora Managed AI', 'postlora-for-woocommerce' ),
+		);
+		echo '<ul>';
+		foreach ( $products as $product => $name ) {
+			$status = $data[ $product ]['status'] ?? '';
+			$label  = $labels[ $status ] ?? __( 'Unavailable. Refresh the connection or check the key in Cloud.', 'postlora-for-woocommerce' );
+			echo '<li><strong>' . esc_html( $name ) . '</strong> &mdash; ' . esc_html( $label ) . '</li>';
+		}
+		echo '</ul>';
+	}
+
+	public static function remove_legacy_menu() {
+		if ( class_exists( 'Kintlora_Store_Connection', false ) && ! method_exists( 'Kintlora_Store_Connection', 'manual_paused' ) ) {
+			// Older Returns menus delete the key and silently reactivate manual credentials.
+			remove_action( 'admin_menu', array( 'Kintlora_Store_Connection', 'menu' ) );
+		}
 	}
 
 	public static function menu() {
+		if ( class_exists( 'Kintlora_Returns_Store_Connection', false ) || method_exists( 'Kintlora_Store_Connection', 'manual_paused' ) ) {
+			return;
+		}
 		add_submenu_page(
 			'woocommerce',
 			__( 'Kintlora connection', 'postlora-for-woocommerce' ),
@@ -124,39 +173,45 @@ final class Kintlora_Store_Connection {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
 			return;
 		}
-		$message = '';
-		$error   = false;
+		$message        = '';
+		$error          = false;
+		$refresh_failed = false;
+		$data           = null;
 		if ( isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] ) {
 			check_admin_referer( 'kintlora_connect_store' );
-			if ( isset( $_POST['kintlora_connection_disconnect'] ) ) {
+			if ( isset( $_POST['kintlora_connection_disconnect'] ) && self::configured() ) {
 				$key = self::open( get_option( self::OPTION, '' ) );
+				update_option( self::OPTION, self::PAUSED, false );
+				$error = ! $key;
 				if ( $key ) {
 					$result = self::request( $key, true );
 					$error  = is_wp_error( $result );
 					delete_transient( self::cache_id( $key ) );
 				}
-				delete_option( self::OPTION );
 				$message = $error
 					? __( 'Key removed from WordPress. Check the connection in Kintlora Cloud.', 'postlora-for-woocommerce' )
 					: __( 'WordPress disconnected.', 'postlora-for-woocommerce' );
+			} elseif ( isset( $_POST['kintlora_connection_resume_manual'] ) && self::manual_paused() ) {
+				delete_option( self::OPTION );
+				$message = __( 'Manual connections are allowed again. Review saved credentials in each plugin.', 'postlora-for-woocommerce' );
 			} elseif ( isset( $_POST['kintlora_connection_save'] ) ) {
-				$key = isset( $_POST['kintlora_store_key'] ) ? sanitize_text_field( wp_unslash( $_POST['kintlora_store_key'] ) ) : '';
-				if ( '' === $key ) {
-					$key = self::open( get_option( self::OPTION, '' ) );
-				}
+				$entered = isset( $_POST['kintlora_store_key'] ) ? sanitize_text_field( wp_unslash( $_POST['kintlora_store_key'] ) ) : '';
+				$key     = '' === $entered ? self::open( get_option( self::OPTION, '' ) ) : $entered;
 				$data  = $key && preg_match( '/^kwc_[0-9a-f]{64}$/D', $key )
 					? self::request( $key )
 					: new WP_Error( 'key', __( 'Enter the connection key from WooCommerce stores in Kintlora Cloud.', 'postlora-for-woocommerce' ) );
 				$saved = is_wp_error( $data ) ? $data : self::seal( $key );
 				$error = is_wp_error( $saved );
 				if ( $error ) {
-					$message = $saved->get_error_message();
+					$message        = $saved->get_error_message();
+					$refresh_failed = '' === $entered;
 				} else {
 					update_option( self::OPTION, $saved, false );
 					$message = __( 'WordPress connected. Enabled products can use this store connection.', 'postlora-for-woocommerce' );
 				}
 			}
 		}
+		$configured = self::configured();
 		?>
 		<div class="wrap"><h1><?php esc_html_e( 'Kintlora connection', 'postlora-for-woocommerce' ); ?></h1>
 			<?php if ( $message ) : ?><div class="notice <?php echo $error ? 'notice-error' : 'notice-success'; ?>"><p><?php echo esc_html( $message ); ?></p></div><?php endif; ?>
@@ -178,21 +233,29 @@ final class Kintlora_Store_Connection {
 				);
 				?>
 			</p>
+			<?php if ( $configured ) : ?>
+				<?php self::product_statuses( $refresh_failed ? array() : ( is_array( $data ) ? $data : self::configuration() ) ); ?>
+			<?php endif; ?>
 			<form method="post">
 				<?php wp_nonce_field( 'kintlora_connect_store' ); ?>
 				<label for="kintlora-store-key"><?php esc_html_e( 'Store connection key', 'postlora-for-woocommerce' ); ?></label>
-				<input type="password" id="kintlora-store-key" name="kintlora_store_key" class="regular-text" autocomplete="new-password" <?php echo self::configured() ? '' : 'required'; ?> />
-				<?php if ( self::configured() ) : ?><p class="description"><?php esc_html_e( 'A key is saved. Leave this field blank to refresh the connection.', 'postlora-for-woocommerce' ); ?></p><?php endif; ?>
-				<?php submit_button( self::configured() ? __( 'Refresh connection', 'postlora-for-woocommerce' ) : __( 'Connect store', 'postlora-for-woocommerce' ), 'primary', 'kintlora_connection_save' ); ?>
-				<?php
-				if ( self::configured() ) {
-					submit_button( __( 'Disconnect WordPress', 'postlora-for-woocommerce' ), 'secondary', 'kintlora_connection_disconnect' );
-				}
-				?>
+				<input type="password" id="kintlora-store-key" name="kintlora_store_key" class="regular-text" autocomplete="new-password" <?php echo $configured ? '' : 'required'; ?> />
+				<?php if ( $configured ) : ?><p class="description"><?php esc_html_e( 'A key is saved. Leave this field blank to refresh the connection.', 'postlora-for-woocommerce' ); ?></p><?php endif; ?>
+				<?php submit_button( $configured ? __( 'Refresh connection', 'postlora-for-woocommerce' ) : __( 'Connect store', 'postlora-for-woocommerce' ), 'primary', 'kintlora_connection_save' ); ?>
+				<?php if ( $configured ) : ?>
+					<p class="description"><?php esc_html_e( 'Disconnecting stops both plugins from using this key and pauses saved manual credentials. Cloud products, subscriptions and evidence stay in place. To remove evaluation logs and review photos, choose Disable Returns in Cloud.', 'postlora-for-woocommerce' ); ?></p>
+					<?php submit_button( __( 'Disconnect WordPress', 'postlora-for-woocommerce' ), 'secondary', 'kintlora_connection_disconnect' ); ?>
+				<?php endif; ?>
+				<?php if ( self::manual_paused() ) : ?>
+					<p><?php esc_html_e( 'Manual connections are paused. Resuming allows both plugins to use previously saved Store IDs and Secrets. Check them in the plugin settings first.', 'postlora-for-woocommerce' ); ?></p>
+					<?php submit_button( __( 'Resume manual connections', 'postlora-for-woocommerce' ), 'secondary', 'kintlora_connection_resume_manual', true, array( 'formnovalidate' => 'formnovalidate' ) ); ?>
+				<?php endif; ?>
 			</form>
 		</div>
 		<?php
 	}
 }
 
-add_action( 'admin_menu', array( 'Kintlora_Store_Connection', 'menu' ) );
+// Retire the old callback before priority 10, then wait for the WooCommerce parent menu.
+add_action( 'admin_menu', array( 'Postlora_Store_Connection', 'remove_legacy_menu' ), 9 );
+add_action( 'admin_menu', array( 'Postlora_Store_Connection', 'menu' ), 11 );
