@@ -14,6 +14,7 @@ wp_clear_scheduled_hook( 'postlora_audit_retention_cleanup' );
 $postlora_options = array(
 	'postlora_db_version',
 	'postlora_ai_mode',
+	'postlora_managed_opt_in',
 	'postlora_widget_enabled',
 	'postlora_hide_on_checkout',
 	'postlora_enable_wismo',

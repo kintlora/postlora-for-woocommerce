@@ -51,11 +51,21 @@
     return node;
   }
 
+  function bootstrapUrl(query) {
+    // WordPress plain permalinks already use ?rest_route= for the REST path.
+    return cfg.restBase + "/bootstrap" + (cfg.restBase.includes("?") ? "&" : "?") + query;
+  }
+
   async function initBootstrap() {
     if (state.bootstrapped) return;
-    var url = cfg.restBase + "/bootstrap?lang=" + encodeURIComponent(cfg.siteLang || "en");
+    var url = bootstrapUrl("lang=" + encodeURIComponent(cfg.siteLang || "en"));
     var res = await fetch(url, { credentials: "same-origin", cache: "no-store" });
     var data = await res.json();
+    if (!res.ok || data.mode === "off") {
+      // A full-page cache may still contain the launcher after the merchant opted out.
+      root.replaceChildren();
+      return;
+    }
     state.bootstrap = data;
     state.bootstrapped = true;
     state.messages.push({ role: "assistant", content: data.strings.welcome });
@@ -348,7 +358,18 @@
 
     try {
       var data;
-      if (state.bootstrap.mode === "managed" && state.bootstrap.managed_endpoint && state.bootstrap.managed_ticket) {
+      if (state.bootstrap.mode === "managed") {
+        if (!state.bootstrap.managed_endpoint || !state.bootstrap.managed_ticket) {
+          throw new Error("Managed AI is unavailable");
+        }
+        // Check the current store setting before sending anything from an open chat.
+        var status = await fetch(bootstrapUrl("check_managed=1"), {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        if (!status.ok || (await status.json()).managed_endpoint !== state.bootstrap.managed_endpoint) {
+          throw new Error("Managed AI settings changed");
+        }
         var rManaged = await fetch(state.bootstrap.managed_endpoint + "/v1/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -407,7 +428,7 @@
             onclick: async function () {
               state.open = true;
               await initBootstrap();
-              render();
+              if (state.bootstrapped) render();
             },
           },
           [label]

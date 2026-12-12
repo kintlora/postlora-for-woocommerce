@@ -44,6 +44,7 @@ class Postlora_REST_API {
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( __CLASS__, 'lookup_order' ),
+				// Guest sign-in exchanges a single-use OTP for an order session inside lookup_order().
 				'permission_callback' => '__return_true',
 			)
 		);
@@ -54,7 +55,7 @@ class Postlora_REST_API {
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( __CLASS__, 'stage_return' ),
-				'permission_callback' => '__return_true',
+				'permission_callback' => array( __CLASS__, 'can_stage_return' ),
 			)
 		);
 
@@ -64,7 +65,7 @@ class Postlora_REST_API {
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( __CLASS__, 'submit_return' ),
-				'permission_callback' => '__return_true',
+				'permission_callback' => array( __CLASS__, 'can_submit_return' ),
 			)
 		);
 
@@ -74,7 +75,7 @@ class Postlora_REST_API {
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( __CLASS__, 'accept_credit' ),
-				'permission_callback' => '__return_true',
+				'permission_callback' => array( __CLASS__, 'can_accept_credit' ),
 			)
 		);
 
@@ -115,6 +116,13 @@ class Postlora_REST_API {
 	 * Uncached widget bootstrap (safe behind WP Rocket / LiteSpeed / Cloudflare Page Cache).
 	 */
 	public static function bootstrap( WP_REST_Request $request ) {
+		// An open widget can outlive a change of provider or withdrawal of consent.
+		if ( '1' === $request->get_param( 'check_managed' ) ) {
+			$response = new WP_REST_Response( array( 'managed_endpoint' => Postlora_Security::managed_endpoint() ) );
+			$response->header( 'Cache-Control', 'no-store, no-cache, must-revalidate, private' );
+			return $response;
+		}
+
 		$lang = Postlora_I18n::normalize_lang( (string) $request->get_param( 'lang' ) );
 		$mode = Postlora_Security::ai_mode();
 
@@ -252,26 +260,77 @@ class Postlora_REST_API {
 		);
 	}
 
-	/**
-	 * Stage a return summary & issue a one-time confirm_token (used by Managed AI mode when
-	 * the Managed AI backend returns a `prepare_return` UI card instruction).
-	 */
-	public static function stage_return( WP_REST_Request $request ) {
-		$guard = Postlora_Security::guard_public_request( $request, 'return_stage', 12, 60, false );
-		if ( is_wp_error( $guard ) ) {
-			return $guard;
+	public static function can_stage_return( WP_REST_Request $request ) {
+		return self::check_return_permission( $request, 'return_stage' );
+	}
+
+	public static function can_submit_return( WP_REST_Request $request ) {
+		return self::check_return_permission( $request, 'return_submit' );
+	}
+
+	public static function can_accept_credit( WP_REST_Request $request ) {
+		return self::check_return_permission( $request, 'accept_credit' );
+	}
+
+	/** Authorize the customer before dispatch, without spending a confirmation or credit offer. */
+	private static function check_return_permission( WP_REST_Request $request, $action ) {
+		// WordPress repeats permission checks for the Allow header. Avoid charging either rate limit twice.
+		static $results;
+		$results ??= new WeakMap();
+		if ( doing_filter( 'rest_post_dispatch' ) && isset( $results[ $request ][ $action ] ) ) {
+			return $results[ $request ][ $action ];
 		}
 
-		$order_ref = sanitize_text_field( (string) $request->get_param( 'order_id' ) );
-		$email     = strtolower( sanitize_email( (string) $request->get_param( 'email' ) ) );
-		$order     = Postlora_Orders::resolve_order( $order_ref );
-		$auth      = Postlora_Security::verify_order_ownership( $request, $order, $email );
-		if ( is_wp_error( $auth ) ) {
-			return $auth;
+		$result = Postlora_Security::guard_public_request( $request, $action, 'return_stage' === $action ? 12 : 8, 60 );
+		if ( true === $result ) {
+			if ( 'accept_credit' === $action ) {
+				$inner  = self::credit_request( $request );
+				$result = is_wp_error( $inner ) ? $inner : Kintlora_Security::permission_check_credit_offer( $inner );
+			} else {
+				$access = self::return_access( $request, 'return_submit' === $action );
+				$result = is_wp_error( $access ) ? $access : true;
+			}
+		}
+		$cached              = $results[ $request ] ?? array();
+		$cached[ $action ]   = $result;
+		$results[ $request ] = $cached;
+		return $result;
+	}
+
+	/** Always authorize submission against the order saved in the card, never a client-supplied ID. */
+	private static function return_access( WP_REST_Request $request, $submit ) {
+		if ( $submit ) {
+			$token  = sanitize_text_field( (string) $request->get_param( 'confirm_token' ) );
+			$staged = Postlora_Security::get_staged_return( $token );
+			if ( empty( $staged['order_id'] ) ) {
+				return new WP_Error( 'postlora_confirm_expired', __( 'This confirmation card has expired or was already submitted.', 'postlora-for-woocommerce' ), array( 'status' => 403 ) );
+			}
+			$order = wc_get_order( (int) $staged['order_id'] );
+		} else {
+			$order = Postlora_Orders::resolve_order( sanitize_text_field( (string) $request->get_param( 'order_id' ) ) );
+		}
+
+		$email  = strtolower( sanitize_email( (string) $request->get_param( 'email' ) ) );
+		$method = Postlora_Security::check_order_access( $request, $order, $email );
+		if ( is_wp_error( $method ) ) {
+			return $method;
+		}
+		return array(
+			'order'       => $order,
+			'email'       => $email,
+			'auth_method' => $method,
+		);
+	}
+
+	/** Stage a return summary and issue a one-time confirmation. */
+	public static function stage_return( WP_REST_Request $request ) {
+		$access = self::return_access( $request, false );
+		if ( is_wp_error( $access ) ) {
+			return $access;
 		}
 
 		$staged = Postlora_Orders::stage_return_summary(
-			$order,
+			$access['order'],
 			(array) $request->get_param( 'items' ),
 			(string) $request->get_param( 'reason_code' ),
 			(string) $request->get_param( 'note' )
@@ -293,23 +352,18 @@ class Postlora_REST_API {
 	 * carrying a valid one-time confirm_token + verified order access_token.
 	 */
 	public static function submit_return( WP_REST_Request $request ) {
-		$guard = Postlora_Security::guard_public_request( $request, 'return_submit', 8, 60, false );
-		if ( is_wp_error( $guard ) ) {
-			return $guard;
+		$access = self::return_access( $request, true );
+		if ( is_wp_error( $access ) ) {
+			return $access;
 		}
 
+		$order           = $access['order'];
+		$email           = $access['email'];
 		$confirm_token   = sanitize_text_field( (string) $request->get_param( 'confirm_token' ) );
-		$email           = strtolower( sanitize_email( (string) $request->get_param( 'email' ) ) );
 		$conversation_id = sanitize_text_field( (string) $request->get_param( 'conversation_id' ) );
 		$staged          = Postlora_Security::consume_confirm_token( $confirm_token );
-		if ( ! is_array( $staged ) ) {
+		if ( (int) ( $staged['order_id'] ?? 0 ) !== (int) $order->get_id() ) {
 			return new WP_Error( 'postlora_confirm_expired', __( 'This confirmation card has expired or was already submitted.', 'postlora-for-woocommerce' ), array( 'status' => 403 ) );
-		}
-
-		$order = wc_get_order( (int) ( $staged['order_id'] ?? 0 ) );
-		$auth  = Postlora_Security::verify_order_ownership( $request, $order, $email );
-		if ( is_wp_error( $auth ) ) {
-			return $auth;
 		}
 
 		$result = Postlora_Orders::execute_kintlora_return( $order, $email, $staged );
@@ -323,7 +377,7 @@ class Postlora_REST_API {
 				'order_id'        => (int) $order->get_id(),
 				'email'           => $email,
 				'event_type'      => 'return_submitted',
-				'auth_method'     => $auth['auth_method'],
+				'auth_method'     => $access['auth_method'],
 				'payload'         => array(
 					'return_id'     => $result['return_id'] ?? null,
 					'status'        => $result['status'] ?? 'pending',
@@ -338,15 +392,8 @@ class Postlora_REST_API {
 		return rest_ensure_response( $result );
 	}
 
-	/**
-	 * Deterministic Store Credit acceptance button -> delegates to Kintlora_REST_API::accept_instant_credit().
-	 */
-	public static function accept_credit( WP_REST_Request $request ) {
-		$guard = Postlora_Security::guard_public_request( $request, 'accept_credit', 8, 60, false );
-		if ( is_wp_error( $guard ) ) {
-			return $guard;
-		}
-
+	/** Pass identical sanitized offer fields to Kintlora's permission check and redemption handler. */
+	private static function credit_request( WP_REST_Request $request ) {
 		if (
 			! Postlora_Orders::is_kintlora_active()
 			|| ! method_exists( 'Kintlora_REST_API', 'accept_instant_credit' )
@@ -356,19 +403,18 @@ class Postlora_REST_API {
 			return new WP_Error( 'postlora_credit_unavailable', __( 'Instant store credit is not available.', 'postlora-for-woocommerce' ), array( 'status' => 400 ) );
 		}
 
-		$return_id       = absint( $request->get_param( 'return_id' ) );
-		$email           = strtolower( sanitize_email( (string) $request->get_param( 'email' ) ) );
-		$accept_token    = sanitize_text_field( (string) $request->get_param( 'accept_token' ) );
-		$conversation_id = sanitize_text_field( (string) $request->get_param( 'conversation_id' ) );
-
 		$inner = new WP_REST_Request( 'POST', '/kintlora/v1/returns/accept-credit' );
-		$inner->set_param( 'return_id', $return_id );
-		$inner->set_param( 'email', $email );
-		$inner->set_param( 'accept_token', $accept_token );
+		$inner->set_param( 'return_id', absint( $request->get_param( 'return_id' ) ) );
+		$inner->set_param( 'email', strtolower( sanitize_email( (string) $request->get_param( 'email' ) ) ) );
+		$inner->set_param( 'accept_token', sanitize_text_field( (string) $request->get_param( 'accept_token' ) ) );
+		return $inner;
+	}
 
-		$perm = Kintlora_Security::permission_check_credit_offer( $inner );
-		if ( is_wp_error( $perm ) ) {
-			return $perm;
+	/** Kintlora rechecks and atomically consumes the customer's offer before issuing credit. */
+	public static function accept_credit( WP_REST_Request $request ) {
+		$inner = self::credit_request( $request );
+		if ( is_wp_error( $inner ) ) {
+			return $inner;
 		}
 
 		$res = Kintlora_REST_API::accept_instant_credit( $inner );
@@ -379,12 +425,12 @@ class Postlora_REST_API {
 
 		Postlora_Audit::log(
 			array(
-				'conversation_id' => $conversation_id,
-				'email'           => $email,
+				'conversation_id' => sanitize_text_field( (string) $request->get_param( 'conversation_id' ) ),
+				'email'           => $inner->get_param( 'email' ),
 				'event_type'      => 'credit_accepted',
 				'auth_method'     => 'credit_offer_token',
 				'payload'         => array(
-					'return_id'     => $return_id,
+					'return_id'     => $inner->get_param( 'return_id' ),
 					'coupon_code'   => $data['coupon_code'] ?? '',
 					'credit_amount' => $data['credit_amount'] ?? null,
 				),

@@ -18,7 +18,7 @@ class Postlora_Widget {
 	}
 
 	private static function should_render() {
-		if ( is_admin() || ! (bool) get_option( 'postlora_widget_enabled', 1 ) ) {
+		if ( is_admin() || ! (bool) get_option( 'postlora_widget_enabled', 1 ) || 'off' === Postlora_Security::ai_mode() ) {
 			return false;
 		}
 		if ( (bool) get_option( 'postlora_hide_on_checkout', 1 ) && function_exists( 'is_checkout' ) && is_checkout() ) {

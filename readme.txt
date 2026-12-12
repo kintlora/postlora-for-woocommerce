@@ -4,7 +4,7 @@ Tags: woocommerce, ai support, order tracking, returns, chatbot
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.1.0
+Stable tag: 0.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,13 +35,15 @@ Instant credit depends on the store’s rules. Enable Auto-Approve and Instant S
 
 = External Services =
 
+AI is off by default. Activating Postlora or connecting a store for Kintlora Returns does not enable chat. In **WooCommerce → Postlora → AI Provider**, select and save a provider. Managed AI also requires the data sharing checkbox, including on upgrades from 0.1.0. To stop sharing, select **Off** and save. This keeps your credentials and subscription.
+
 The model receives recent chat messages, store policy text if configured and, after verification, an order summary. The summary can include order number, status, dates, item names, quantities, amounts, destination city and country, tracking and return eligibility. The provider depends on your selected mode.
 
 * **Bring your own model (BYOM)** — When a shopper chats, WordPress sends the context directly to your chosen API. The self-test sends a sample question and your configured policy to that endpoint. Provider presets include the following services.
-  * **OpenAI** (`https://api.openai.com`) — [Terms](https://openai.com/policies/terms-of-use) | [Privacy](https://openai.com/policies/privacy-policy)
+  * **OpenAI** (`https://api.openai.com`) — [Terms](https://openai.com/policies/services-agreement/) | [Privacy](https://openai.com/policies/privacy-policy)
   * **Anthropic** (`https://api.anthropic.com`) — [Terms](https://www.anthropic.com/legal/commercial-terms) | [Privacy](https://www.anthropic.com/legal/privacy)
   * **Google Gemini** (`https://generativelanguage.googleapis.com`) — [Terms](https://ai.google.dev/gemini-api/terms) | [Privacy](https://policies.google.com/privacy)
-  * **Mistral AI** (`https://api.mistral.ai`) — [Terms](https://mistral.ai/terms/) | [Privacy](https://mistral.ai/privacy/)
+  * **Mistral AI** (`https://api.mistral.ai`) — [Commercial Terms](https://legal.mistral.ai/terms/commercial-terms-of-service/) | [Privacy](https://legal.mistral.ai/terms/privacy-policy/) | [Data Processing Addendum](https://legal.mistral.ai/terms/data-processing-addendum/)
   * **OpenRouter** (`https://openrouter.ai`) — [Terms](https://openrouter.ai/terms) | [Privacy](https://openrouter.ai/privacy)
   * **DeepSeek** (`https://api.deepseek.com`) — [Terms](https://cdn.deepseek.com/policies/en-US/deepseek-terms-of-use.html) | [Privacy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)
   * **Groq** (`https://api.groq.com`) — [Terms](https://groq.com/terms-of-use/) | [Privacy](https://groq.com/privacy-policy/)
@@ -54,7 +56,7 @@ The model receives recent chat messages, store policy text if configured and, af
 
 1. With WooCommerce 8.8+ active, install the plugin in `/wp-content/plugins/postlora-for-woocommerce/` and activate it. See the [installation guide](https://github.com/kintlora/postlora-for-woocommerce#installation).
 2. For BYOM or self-hosting, open **WooCommerce → Postlora → AI Provider** and configure your endpoint, model and any required key. Skip to step 4.
-3. For Managed AI, add or select your site in [WooCommerce stores](https://kintlora.com/console/stores) and enable **Postlora Managed AI**. Reuse an existing WordPress connection. For a new connection, click **Connect WordPress** and paste the key in **WooCommerce → Kintlora connection**. Then choose **Managed AI** in **WooCommerce → Postlora → AI Provider**.
+3. For Managed AI, add or select your site in [WooCommerce stores](https://kintlora.com/console/stores) and enable **Postlora Managed AI**. Reuse an existing WordPress connection. For a new connection, click **Connect WordPress** and paste the key in **WooCommerce → Kintlora connection**. Then choose **Managed AI** in **WooCommerce → Postlora → AI Provider** and check the box to authorize data sharing.
 4. Click **Save Postlora Settings** before running the self-test. Review **Widget & Guardrails**, save your settings and try an order lookup.
 
 == Frequently Asked Questions ==
@@ -69,9 +71,14 @@ Postlora handles tracking, policy questions and human handoff on its own. Add Ki
 
 = Why does the Managed AI self-test fail after I connect WordPress? =
 
-Check that Postlora Managed AI is enabled for this store. If it shows Setup pending, select Retry setup in WooCommerce stores. Refresh the connection in WordPress, save your AI provider choice and test again.
+Check that Postlora Managed AI is enabled for this store. If it shows Setup pending, select Retry setup in WooCommerce stores. Refresh the connection in WordPress, select Managed AI and check the data sharing box in Postlora. Save your settings and test again.
 
 == Changelog ==
+
+= 0.1.1 =
+* Require explicit opt-in for Managed AI, including on stores with an existing connection.
+* Check customer authorization before processing return and store credit requests.
+* Update provider terms and privacy links.
 
 = 0.1.0 =
 * Initial release with a four-language chat widget, verified order tracking, policy answers, human handoff, local audit logs and optional Kintlora returns integration.

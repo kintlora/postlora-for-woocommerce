@@ -233,6 +233,7 @@ final class Postlora_Store_Connection {
 				);
 				?>
 			</p>
+			<p><?php esc_html_e( 'Connecting or refreshing sends your site URL and connection key to Kintlora to retrieve credentials for enabled products. To share chats with Managed AI, you must also opt in under WooCommerce → Postlora → AI Provider.', 'postlora-for-woocommerce' ); ?></p>
 			<?php if ( $configured ) : ?>
 				<?php self::product_statuses( $refresh_failed ? array() : ( is_array( $data ) ? $data : self::configuration() ) ); ?>
 			<?php endif; ?>

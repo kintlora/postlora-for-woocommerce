@@ -124,6 +124,7 @@ foreach ( $plugins as $plugin ) {
 		'postlora_managed_store_id'   => 'old-postlora',
 		'postlora_managed_secret_enc' => class_exists( 'Postlora_Security' ) ? Postlora_Security::encrypt_secret( 'fixture-secret' ) : '',
 		'postlora_ai_mode'            => 'managed',
+		'postlora_managed_opt_in'     => '1',
 	);
 	$manual   = $options;
 	$requests = 0;
@@ -150,6 +151,29 @@ foreach ( $plugins as $plugin ) {
 
 	$response['postlora'] = $postlora;
 	form( $plugin, 'save' );
+	// A connected Returns store is not permission to use an AI provider. Drop the
+	// shared cache so this also catches credential refreshes triggered by reads.
+	$connected_cache   = $cache;
+	$connected_options = $options;
+	$cache             = array();
+	unset( $options['postlora_ai_mode'], $options['postlora_managed_opt_in'] );
+	check( 'off' === Postlora_Security::ai_mode(), 'A new installation starts with no AI provider' );
+	$options['postlora_byom_base_url'] = 'https://api.openai.com/v1';
+	$options['postlora_byom_model']    = 'gpt-4o-mini';
+	foreach ( array( '', 'off', 'unknown', 'managed', 'self_hosted', 'byom_cloud' ) as $selection ) {
+		$options['postlora_ai_mode'] = $selection;
+		$expected = in_array( $selection, array( 'self_hosted', 'byom_cloud' ), true ) ? $selection : 'off';
+		check( $expected === Postlora_Security::ai_mode(), 'Ignore implicit and unrecognized provider choices' );
+		check( '' === Postlora_Security::managed_endpoint(), 'Hide Managed AI endpoint until opt-in' );
+		check( null === Postlora_Security::sign_managed_payload( array( 'ping' => true ) ), 'Do not sign tickets without consent' );
+		if ( 'off' === $expected ) {
+			check( ! Postlora_Local_LLM::run_self_test()['ok'], 'No self-test or fallback to saved BYOM settings while off' );
+		}
+	}
+	check( 3 === $requests, 'Do not refresh a shared connection while Managed AI is off' );
+	$options = $connected_options;
+	$cache   = $connected_cache;
+	check( 'managed' === Postlora_Security::ai_mode(), 'Explicit choice and consent enable Managed AI' );
 	check_products( 'new-returns', 'new-postlora' );
 	check( 3 === $requests, 'Refresh an existing key without re-entry' );
 	$response['returns'] = array( 'status' => 'pending' );

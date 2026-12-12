@@ -439,7 +439,11 @@ class Postlora_Local_LLM {
 	 * @return array<string, mixed>|WP_Error
 	 */
 	public static function run_turn( array $messages, $verified_order, $wc_order, $lang = 'en', $evaluation = null ) {
-		$mode     = Postlora_Security::ai_mode();
+		$mode = Postlora_Security::ai_mode();
+		if ( ! in_array( $mode, array( 'byom_cloud', 'self_hosted' ), true ) ) {
+			return new WP_Error( 'postlora_ai_unavailable', __( 'Chat is unavailable. The store administrator must select and save an AI provider in Postlora settings.', 'postlora-for-woocommerce' ), array( 'status' => 403 ) );
+		}
+
 		$provider = sanitize_key( (string) get_option( 'postlora_byom_provider', '' ) );
 		$endpoint = trim( (string) get_option( 'postlora_byom_base_url', '' ) );
 		$model    = trim( (string) get_option( 'postlora_byom_model', '' ) );
@@ -450,6 +454,9 @@ class Postlora_Local_LLM {
 			$endpoint = trim( (string) get_option( 'postlora_self_hosted_url', 'http://127.0.0.1:11434' ) );
 			$model    = trim( (string) get_option( 'postlora_self_hosted_model', 'qwen3:4b' ) );
 			$api_key  = Postlora_Security::decrypt_secret( (string) get_option( 'postlora_self_hosted_key_enc', '' ) );
+		} elseif ( '' === $api_key && '' !== $endpoint && in_array( rtrim( $endpoint, '/' ), array_column( self::get_byom_presets(), 'base_url' ), true ) ) {
+			// Older settings forms could save the default cloud preset without a key.
+			return new WP_Error( 'postlora_missing_api_key', __( 'Save an API key for this cloud provider before using chat.', 'postlora-for-woocommerce' ), array( 'status' => 400 ) );
 		}
 
 		$valid_url = Postlora_Security::validate_llm_endpoint( $endpoint, $mode );
@@ -913,7 +920,7 @@ class Postlora_Local_LLM {
 				);
 				if ( is_wp_error( $staged ) ) {
 					if ( $strict ) {
-						throw new RuntimeException( $staged->get_error_code() . ': ' . $staged->get_error_message() );
+						throw new RuntimeException( esc_html( $staged->get_error_code() . ': ' . $staged->get_error_message() ) );
 					}
 					return array(
 						'reply'  => $staged->get_error_message(),

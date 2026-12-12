@@ -9,21 +9,24 @@ if ( ! defined( 'ABSPATH' ) ) {
  * and local at-rest encryption for merchant BYOM API keys.
  */
 class Postlora_Security {
-	/** An explicitly selected AI backend takes precedence over the shared store default. */
+	/** Read local settings only. Older versions could save an auto-selected Managed AI mode. */
 	public static function ai_mode() {
-		$selected = (string) get_option( 'postlora_ai_mode', '' );
-		if ( '' !== $selected ) {
-			return $selected;
+		$selected = get_option( 'postlora_ai_mode', 'off' );
+		if ( 'managed' === $selected ) {
+			return '1' === get_option( 'postlora_managed_opt_in', '' ) ? 'managed' : 'off';
 		}
-		return Postlora_Store_Connection::credentials( 'postlora' ) ? 'managed' : 'byom_cloud';
+		return in_array( $selected, array( 'byom_cloud', 'self_hosted' ), true ) ? $selected : 'off';
 	}
 
 	public static function managed_endpoint() {
-		if ( Postlora_Store_Connection::manual_paused() ) {
+		if ( 'managed' !== self::ai_mode() ) {
 			return '';
 		}
-		return null !== Postlora_Store_Connection::credentials( 'postlora' ) ? POSTLORA_MANAGED_DEFAULT_ENDPOINT
-			: rtrim( (string) get_option( 'postlora_managed_endpoint', POSTLORA_MANAGED_DEFAULT_ENDPOINT ), '/' );
+		$shared = Postlora_Store_Connection::credentials( 'postlora' );
+		if ( null !== $shared ) {
+			return $shared ? POSTLORA_MANAGED_DEFAULT_ENDPOINT : '';
+		}
+		return rtrim( (string) get_option( 'postlora_managed_endpoint', POSTLORA_MANAGED_DEFAULT_ENDPOINT ), '/' );
 	}
 
 
@@ -221,35 +224,27 @@ class Postlora_Security {
 	}
 
 	/**
-	 * Verify cryptographic order ownership (logged-in owner, store manager, order_key,
-	 * session token, or single-use 6-digit OTP). Returns auth method string on success.
+	 * Check existing order access without creating a session or consuming an OTP.
+	 * Guests exchange an OTP for an access token at /orders/lookup.
 	 *
 	 * @param WP_REST_Request $request Incoming request.
 	 * @param WC_Order|null   $order   Resolved WooCommerce order.
 	 * @param string          $email   Submitted billing email.
-	 * @return array{ok:true,auth_method:string,access_token:string}|WP_Error
+	 * @return string|WP_Error Authentication method or a denial.
 	 */
-	public static function verify_order_ownership( WP_REST_Request $request, $order, $email ) {
+	public static function check_order_access( WP_REST_Request $request, $order, $email ) {
 		$email         = strtolower( sanitize_email( (string) $email ) );
 		$order_id      = $order instanceof WC_Order ? (int) $order->get_id() : 0;
-		$email_matches = $order instanceof WC_Order && strtolower( (string) $order->get_billing_email() ) === $email;
+		$email_matches = '' !== $email && $order instanceof WC_Order && strtolower( (string) $order->get_billing_email() ) === $email;
 
 		// 1. Logged-in store manager.
 		if ( is_user_logged_in() && current_user_can( 'manage_woocommerce' ) && $email_matches ) {
-			return array(
-				'ok'           => true,
-				'auth_method'  => 'store_manager',
-				'access_token' => self::issue_session_token( $order_id, $email ),
-			);
+			return 'store_manager';
 		}
 
 		// 2. Logged-in customer who owns this order.
 		if ( is_user_logged_in() && $email_matches && (int) $order->get_customer_id() === get_current_user_id() ) {
-			return array(
-				'ok'           => true,
-				'auth_method'  => 'logged_in_owner',
-				'access_token' => self::issue_session_token( $order_id, $email ),
-			);
+			return 'logged_in_owner';
 		}
 
 		// 3. WooCommerce native cryptographic order_key.
@@ -257,11 +252,7 @@ class Postlora_Security {
 		if ( '' !== $order_key ) {
 			$expected = $order instanceof WC_Order ? (string) $order->get_order_key() : '';
 			if ( $email_matches && '' !== $expected && hash_equals( $expected, $order_key ) ) {
-				return array(
-					'ok'           => true,
-					'auth_method'  => 'order_key',
-					'access_token' => self::issue_session_token( $order_id, $email ),
-				);
+				return 'order_key';
 			}
 			return new WP_Error( 'postlora_invalid_credentials', __( 'Order verification failed. Please request a 6-digit verification code.', 'postlora-for-woocommerce' ), array( 'status' => 403 ) );
 		}
@@ -270,16 +261,37 @@ class Postlora_Security {
 		$access_token = sanitize_text_field( (string) $request->get_param( 'access_token' ) );
 		if ( '' !== $access_token ) {
 			if ( $email_matches && self::verify_session_token( $access_token, $order_id, $email ) ) {
-				return array(
-					'ok'           => true,
-					'auth_method'  => 'session_token',
-					'access_token' => $access_token,
-				);
+				return 'session_token';
 			}
 			return new WP_Error( 'postlora_session_expired', __( 'Your verification session expired. Please verify your order again.', 'postlora-for-woocommerce' ), array( 'status' => 403 ) );
 		}
 
-		// 5. One-time 6-digit email OTP (check standalone transient first, then Kintlora transient).
+		return new WP_Error( 'postlora_verification_required', __( 'Order verification is required. Please enter the 6-digit code sent to your billing email.', 'postlora-for-woocommerce' ), array( 'status' => 403 ) );
+	}
+
+	/**
+	 * Verify the order lookup and issue or reuse a session for later return actions.
+	 *
+	 * @return array{ok:true,auth_method:string,access_token:string}|WP_Error
+	 */
+	public static function verify_order_ownership( WP_REST_Request $request, $order, $email ) {
+		$email    = strtolower( sanitize_email( (string) $email ) );
+		$order_id = $order instanceof WC_Order ? (int) $order->get_id() : 0;
+		$method   = self::check_order_access( $request, $order, $email );
+		if ( ! is_wp_error( $method ) ) {
+			return array(
+				'ok'           => true,
+				'auth_method'  => $method,
+				'access_token' => 'session_token' === $method
+					? sanitize_text_field( (string) $request->get_param( 'access_token' ) )
+					: self::issue_session_token( $order_id, $email ),
+			);
+		}
+		if ( 'postlora_verification_required' !== $method->get_error_code() ) {
+			return $method;
+		}
+
+		// One-time email OTP (check standalone transient first, then Kintlora transient).
 		$code = (string) preg_replace( '/\D+/', '', (string) $request->get_param( 'verification_code' ) );
 		if ( '' !== $code && $order_id > 0 ) {
 			$otp_key = 'postlora_otp_' . $order_id;
@@ -299,7 +311,7 @@ class Postlora_Security {
 				return new WP_Error( 'postlora_code_locked', __( 'Too many failed verification attempts. Please request a new code.', 'postlora-for-woocommerce' ), array( 'status' => 403 ) );
 			}
 
-			$valid = $email_matches
+			$valid = '' !== $email && strtolower( (string) $order->get_billing_email() ) === $email
 				&& strtolower( (string) ( $record['email'] ?? '' ) ) === $email
 				&& hash_equals( (string) $record['code_hash'], self::hash_secret( $code ) );
 
@@ -322,7 +334,7 @@ class Postlora_Security {
 			);
 		}
 
-		return new WP_Error( 'postlora_verification_required', __( 'Order verification is required. Please enter the 6-digit code sent to your billing email.', 'postlora-for-woocommerce' ), array( 'status' => 403 ) );
+		return $method;
 	}
 
 	/**
@@ -342,22 +354,27 @@ class Postlora_Security {
 	}
 
 	/**
-	 * Consume a one-time confirm_token for deterministic button submission.
+	 * Look up the staged order without spending the customer's confirmation.
 	 *
 	 * @param string $token Confirm token.
 	 * @return array<string, mixed>|null
 	 */
-	public static function consume_confirm_token( $token ) {
+	public static function get_staged_return( $token ) {
 		$token = trim( (string) $token );
 		if ( strlen( $token ) < 24 ) {
 			return null;
 		}
 		$key = 'postlora_confirm_' . hash( 'sha256', $token );
 		$val = get_transient( $key );
-		if ( ! is_array( $val ) ) {
+		return is_array( $val ) ? $val : null;
+	}
+
+	/** Only the request that successfully removes this one-time token can submit. */
+	public static function consume_confirm_token( $token ) {
+		$val = self::get_staged_return( $token );
+		if ( ! $val || ! delete_transient( 'postlora_confirm_' . hash( 'sha256', trim( (string) $token ) ) ) ) {
 			return null;
 		}
-		delete_transient( $key );
 		return $val;
 	}
 
@@ -370,6 +387,9 @@ class Postlora_Security {
 	 * @return array<string, mixed>|null
 	 */
 	public static function sign_managed_payload( array $payload ) {
+		if ( 'managed' !== self::ai_mode() ) {
+			return null;
+		}
 		$shared   = Postlora_Store_Connection::credentials( 'postlora' );
 		$store_id = null === $shared ? trim( (string) get_option( 'postlora_managed_store_id', '' ) ) : ( $shared['id'] ?? '' );
 		$secret   = null === $shared ? self::decrypt_secret( (string) get_option( 'postlora_managed_secret_enc', '' ) ) : ( $shared['secret'] ?? '' );

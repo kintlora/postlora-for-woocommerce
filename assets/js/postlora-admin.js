@@ -43,7 +43,7 @@
 	var out = document.getElementById('postlora-self-test-out');
 
 	function syncModeRows() {
-		var active = 'byom_cloud';
+		var active = 'off';
 		modeRadios.forEach(function (r) {
 			if (r.checked) {
 				active = r.value;

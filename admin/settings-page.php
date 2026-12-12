@@ -98,9 +98,18 @@ class Postlora_Admin_Settings {
 			}
 		};
 
-		$mode = $post_val( 'postlora_ai_mode', 'sanitize_key', 'byom_cloud' );
+		$mode = $post_val( 'postlora_ai_mode', 'sanitize_key', 'off' );
 		if ( ! in_array( $mode, array( 'byom_cloud', 'self_hosted', 'managed' ), true ) ) {
-			$mode = 'byom_cloud';
+			$mode = 'off';
+		}
+		$missing_consent = 'managed' === $mode && '1' !== $post_val( 'postlora_managed_opt_in', 'sanitize_text_field' );
+		if ( $missing_consent ) {
+			$mode = 'off';
+		}
+		if ( 'managed' === $mode ) {
+			update_option( 'postlora_managed_opt_in', '1' );
+		} else {
+			delete_option( 'postlora_managed_opt_in' );
 		}
 		update_option( 'postlora_ai_mode', $mode );
 
@@ -171,8 +180,8 @@ class Postlora_Admin_Settings {
 			add_query_arg(
 				array(
 					'page'    => 'postlora-settings',
-					'tab'     => $active_tab,
-					'updated' => '1',
+					'tab'     => $missing_consent ? 'ai' : $active_tab,
+					'updated' => $missing_consent ? 'managed_off' : '1',
 				),
 				admin_url( 'admin.php' )
 			)
@@ -269,7 +278,10 @@ class Postlora_Admin_Settings {
 			<h1><?php esc_html_e( 'Postlora for WooCommerce', 'postlora-for-woocommerce' ); ?> <span style="font-size:13px;font-weight:400;color:#64748b;">by Kintlora · v<?php echo esc_html( POSTLORA_VERSION ); ?></span></h1>
 
 			<?php // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only post-redirect status notice. ?>
-			<?php if ( isset( $_GET['updated'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['updated'] ) ) ) : ?>
+			<?php $updated = isset( $_GET['updated'] ) ? sanitize_text_field( wp_unslash( $_GET['updated'] ) ) : ''; ?>
+			<?php if ( 'managed_off' === $updated || ( 'off' === $mode && 'managed' === get_option( 'postlora_ai_mode' ) ) ) : ?>
+				<div class="notice notice-warning"><p><?php esc_html_e( 'Managed AI and the chat widget are off. To enable them, select Managed AI, check the data sharing box and save your settings.', 'postlora-for-woocommerce' ); ?></p></div>
+			<?php elseif ( '1' === $updated ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Postlora settings saved.', 'postlora-for-woocommerce' ); ?></p></div>
 			<?php endif; ?>
 
@@ -325,9 +337,14 @@ class Postlora_Admin_Settings {
 						<td>
 							<fieldset>
 								<label style="display:block;margin-bottom:8px;">
+									<input type="radio" name="postlora_ai_mode" value="off" <?php checked( $mode, 'off' ); ?>>
+									<strong><?php esc_html_e( 'Off', 'postlora-for-woocommerce' ); ?></strong>
+									<span class="description"><?php esc_html_e( 'Hide the chat widget and stop sending requests to AI providers. Your store connection and saved credentials stay in place.', 'postlora-for-woocommerce' ); ?></span>
+								</label>
+								<label style="display:block;margin-bottom:8px;">
 									<input type="radio" name="postlora_ai_mode" value="byom_cloud" <?php checked( $mode, 'byom_cloud' ); ?>>
 									<strong><?php esc_html_e( 'Free — Bring Your Own Cloud API (BYOM · $0)', 'postlora-for-woocommerce' ); ?></strong>
-									<span class="description"><?php esc_html_e( 'WordPress sends chat requests directly to your chosen API. Provider fees may apply. No Kintlora account required.', 'postlora-for-woocommerce' ); ?></span>
+									<span class="description"><?php esc_html_e( 'WordPress sends chats, any saved store policy and verified order summaries directly to your chosen API. Provider fees may apply. No Kintlora account required.', 'postlora-for-woocommerce' ); ?></span>
 								</label>
 								<label style="display:block;margin-bottom:8px;">
 									<input type="radio" name="postlora_ai_mode" value="self_hosted" <?php checked( $mode, 'self_hosted' ); ?>>
@@ -406,6 +423,15 @@ class Postlora_Admin_Settings {
 					<tr data-postlora-mode-row="managed"<?php echo 'managed' === $mode ? '' : ' style="display:none;"'; ?>>
 						<th scope="row"><?php esc_html_e( 'Managed AI Connection', 'postlora-for-woocommerce' ); ?></th>
 						<td>
+							<label>
+								<input type="checkbox" name="postlora_managed_opt_in" value="1" autocomplete="off" <?php checked( $mode, 'managed' ); ?>>
+								<?php esc_html_e( 'I authorize Postlora to send shopper messages, site and language details, my store policy and verified order summaries to Kintlora for AI replies.', 'postlora-for-woocommerce' ); ?>
+							</label>
+							<p class="description">
+								<?php esc_html_e( 'Order summaries can include items, amounts, destination city and country, tracking and return eligibility. To stop sharing, clear this box and save.', 'postlora-for-woocommerce' ); ?>
+								<a href="https://kintlora.com/privacy" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Privacy policy', 'postlora-for-woocommerce' ); ?></a>
+								· <a href="https://kintlora.com/terms" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Terms', 'postlora-for-woocommerce' ); ?></a>
+							</p>
 							<p>
 								<a href="https://kintlora.com/console/stores" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'WooCommerce stores', 'postlora-for-woocommerce' ); ?></a><br>
 								<?php esc_html_e( 'Enable Postlora Managed AI for this store. Reuse your existing WordPress connection or select Connect WordPress to get a key.', 'postlora-for-woocommerce' ); ?>
@@ -439,6 +465,7 @@ class Postlora_Admin_Settings {
 						<th scope="row"><?php esc_html_e( 'Widget & Actions', 'postlora-for-woocommerce' ); ?></th>
 						<td>
 							<label style="display:block;margin-bottom:6px;"><input type="checkbox" name="postlora_widget_enabled" value="1" <?php checked( (int) get_option( 'postlora_widget_enabled', 1 ), 1 ); ?>> <?php esc_html_e( 'Enable storefront chat widget (EN / DE / JA / ZH auto-detected)', 'postlora-for-woocommerce' ); ?></label>
+							<p class="description"><?php esc_html_e( 'The widget stays hidden until you select and save an AI provider.', 'postlora-for-woocommerce' ); ?></p>
 							<label style="display:block;margin-bottom:6px;"><input type="checkbox" name="postlora_hide_on_checkout" value="1" <?php checked( (int) get_option( 'postlora_hide_on_checkout', 1 ), 1 ); ?>> <?php esc_html_e( 'Hide widget at checkout', 'postlora-for-woocommerce' ); ?></label>
 							<label style="display:block;margin-bottom:6px;"><input type="checkbox" name="postlora_enable_wismo" value="1" <?php checked( (int) get_option( 'postlora_enable_wismo', 1 ), 1 ); ?>> <?php esc_html_e( 'Allow verified order & shipment tracking lookup (WISMO)', 'postlora-for-woocommerce' ); ?></label>
 							<label style="display:block;margin-bottom:6px;"><input type="checkbox" name="postlora_enable_returns" value="1" <?php checked( (int) get_option( 'postlora_enable_returns', 1 ), 1 ); ?>> <?php esc_html_e( 'Allow shoppers to review and confirm item-level returns (requires Kintlora for WooCommerce)', 'postlora-for-woocommerce' ); ?></label>

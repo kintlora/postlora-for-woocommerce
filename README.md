@@ -9,7 +9,7 @@ Postlora answers shipping and policy questions in English, German, Japanese and 
 Use WordPress 6.4 or later with PHP 8.0 or later and WooCommerce 8.8 or later active. You can use your own model without a Kintlora account.
 
 1. [Download the plugin source](https://github.com/kintlora/postlora-for-woocommerce/archive/refs/heads/main.zip) or clone this repository. Extract the files into `wp-content/plugins/postlora-for-woocommerce/`. The file `postlora-for-woocommerce.php` should sit directly inside that directory. The main branch contains the latest development code.
-2. In **Plugins → Installed Plugins**, activate **Postlora for WooCommerce**. Under **WooCommerce → Postlora → Widget & Guardrails**, you can hide the storefront widget during setup.
+2. In **Plugins → Installed Plugins**, activate **Postlora for WooCommerce**. AI is off by default and the storefront widget stays hidden until you save a provider. To keep it hidden during setup, uncheck the widget under **WooCommerce → Postlora → Widget & Guardrails**.
 3. Under **AI Provider**, choose one of the modes below and complete its setup.
 4. Click **Save Postlora Settings**, then run the self-test. It checks the saved provider and tool calling for your own model, or the connection for Managed AI.
 5. Review **Widget & Guardrails**. Set your policy text, handoff address and accent color. Enable the widget, save and try a tracking question with a test order.
@@ -54,7 +54,9 @@ If WordPress also runs in Docker, place the services on the same private Docker 
 
 1. In [WooCommerce stores](https://kintlora.com/console/stores), add or select your store and click **Enable** next to **Postlora Managed AI**. If the status shows **Setup pending**, choose **Retry setup**.
 2. If WordPress is already connected for Kintlora Returns Cloud, reuse that connection. Otherwise, select **Connect WordPress** and paste the key into **WooCommerce → Kintlora connection** in WordPress. Click **Connect store**.
-3. In **WooCommerce → Postlora → AI Provider**, select **Managed AI**, save and run the self-test. An explicitly saved provider choice takes precedence over automatic detection.
+3. In **WooCommerce → Postlora → AI Provider**, select **Managed AI**, review the data sharing notice and check the box to authorize it. Save and run the self-test.
+
+Upgrading from 0.1.0 requires this opt-in even if Managed AI was previously selected. Your connection and credentials stay in place. To withdraw consent, select **Off** or another provider and save. This does not cancel your subscription.
 
 The pilot includes 100 conversations per month for one store. A paid plan covers up to 100 stores for $79 per year or $8 per month with no monthly conversation quota. Both have per-conversation and per-store rate limits. Kintlora Returns Cloud has separate billing and activation.
 
