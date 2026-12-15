@@ -9,5 +9,7 @@
 /vendor
 /tests
 /.env
+/.pytest_cache
+/.ruff_cache
 *.zip
 /languages/*-readme-*.po
