@@ -54,7 +54,7 @@ The model receives recent chat messages, store policy text if configured and, af
 
 == Installation ==
 
-1. With WooCommerce 8.8+ active, install the plugin in `/wp-content/plugins/postlora-for-woocommerce/` and activate it. See the [installation guide](https://github.com/kintlora/postlora-for-woocommerce#installation).
+1. With WooCommerce 8.8+ active, install **Postlora for WooCommerce** from **Plugins → Add New** (or upload the plugin to `/wp-content/plugins/postlora-for-woocommerce/`) and activate it. See the [setup guide](https://kintlora.com/products/postlora#installation).
 2. For BYOM or self-hosting, open **WooCommerce → Postlora → AI Provider** and configure your endpoint, model and any required key. Skip to step 4.
 3. For Managed AI, add or select your site in [WooCommerce stores](https://kintlora.com/console/stores) and enable **Postlora Managed AI**. Reuse an existing WordPress connection. For a new connection, click **Connect WordPress** and paste the key in **WooCommerce → Kintlora connection**. Then choose **Managed AI** in **WooCommerce → Postlora → AI Provider** and check the box to authorize data sharing.
 4. Click **Save Postlora Settings** before running the self-test. Review **Widget & Guardrails**, save your settings and try an order lookup.

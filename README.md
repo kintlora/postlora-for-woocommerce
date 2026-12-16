@@ -1,14 +1,18 @@
 # Postlora for WooCommerce
 
+[![WordPress Plugin Version](https://img.shields.io/wordpress/plugin/v/postlora-for-woocommerce?label=WordPress.org)](https://wordpress.org/plugins/postlora-for-woocommerce/)
+[![WordPress Plugin Active Installs](https://img.shields.io/wordpress/plugin/installs/postlora-for-woocommerce)](https://wordpress.org/plugins/postlora-for-woocommerce/)
+[![License: GPLv2+](https://img.shields.io/badge/License-GPLv2%2B-blue.svg)](https://www.gnu.org/licenses/gpl-2.0.html)
+
 Postlora answers shipping and policy questions in English, German, Japanese and Chinese. Before sharing an order’s status or tracking details, it verifies the shopper’s access. Shoppers can ask for a person by email or through Fluent Support.
 
-[Install Postlora](#installation) · [Run Ollama](#self-hosting) · [Connect Managed AI](#managed-ai) · [Product and pricing](https://kintlora.com/products/postlora)
+[Install from WordPress.org](https://wordpress.org/plugins/postlora-for-woocommerce/) · [Try the demo store](https://wp-demo.kintlora.com/) · [Run Ollama](#self-hosting) · [Connect Managed AI](#managed-ai) · [Product and pricing](https://kintlora.com/products/postlora)
 
 ## Installation
 
 Use WordPress 6.4 or later with PHP 8.0 or later and WooCommerce 8.8 or later active. You can use your own model without a Kintlora account.
 
-1. [Download the plugin source](https://github.com/kintlora/postlora-for-woocommerce/archive/refs/heads/main.zip) or clone this repository. Extract the files into `wp-content/plugins/postlora-for-woocommerce/`. The file `postlora-for-woocommerce.php` should sit directly inside that directory. The main branch contains the latest development code.
+1. In WordPress Admin, go to **Plugins → Add New**, search for **Postlora for WooCommerce** (or download it from [WordPress.org](https://wordpress.org/plugins/postlora-for-woocommerce/)), and click **Install Now**. To test the latest development code instead, [download the source archive](https://github.com/kintlora/postlora-for-woocommerce/archive/refs/heads/main.zip) into `wp-content/plugins/postlora-for-woocommerce/`.
 2. In **Plugins → Installed Plugins**, activate **Postlora for WooCommerce**. AI is off by default and the storefront widget stays hidden until you save a provider. To keep it hidden during setup, uncheck the widget under **WooCommerce → Postlora → Widget & Guardrails**.
 3. Under **AI Provider**, choose one of the modes below and complete its setup.
 4. Click **Save Postlora Settings**, then run the self-test. It checks the saved provider and tool calling for your own model, or the connection for Managed AI.
