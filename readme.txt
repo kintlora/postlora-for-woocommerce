@@ -1,14 +1,14 @@
-=== Postlora for WooCommerce ===
+=== Postlora – AI Order Tracking & Support Chatbot for WooCommerce ===
 Contributors: kintlora
-Tags: woocommerce, ai support, order tracking, returns, chatbot
+Tags: ai chatbot, customer support, order tracking, ai support, returns
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.1.1
+Stable tag: 0.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-AI order support for WooCommerce in four languages. Verify orders, share tracking and answer FAQs with your own model or optional Managed AI.
+Multilingual AI chatbot for WooCommerce customer support and verified order tracking (WISMO). Use your own API, Ollama, or optional Managed AI.
 
 == Description ==
 
@@ -74,6 +74,9 @@ Postlora handles tracking, policy questions and human handoff on its own. Add Ki
 Check that Postlora Managed AI is enabled for this store. If it shows Setup pending, select Retry setup in WooCommerce stores. Refresh the connection in WordPress, select Managed AI and check the data sharing box in Postlora. Save your settings and test again.
 
 == Changelog ==
+
+= 0.1.2 =
+* Clarifies the WordPress.org plugin title, short description, and directory tags to highlight AI customer support chatbot, verified order tracking (WISMO), and BYOM / Ollama / Managed AI support.
 
 = 0.1.1 =
 * Require explicit opt-in for Managed AI, including on stores with an existing connection.

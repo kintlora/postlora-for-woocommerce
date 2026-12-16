@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       Postlora for WooCommerce
+ * Plugin Name:       Postlora – AI Order Tracking & Support Chatbot for WooCommerce
  * Plugin URI:        https://kintlora.com/products/postlora
- * Description:       Verify WooCommerce orders, share tracking and answer policy questions in four languages. Use your own model or optional Postlora Managed AI.
- * Version:           0.1.1
+ * Description:       Multilingual AI chatbot for WooCommerce customer support and verified order tracking (WISMO). Use your own API, Ollama, or optional Managed AI.
+ * Version:           0.1.2
  * Requires at least: 6.4
  * Requires PHP:      8.0
  * Author:            Kintlora
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'POSTLORA_VERSION', '0.1.1' );
+define( 'POSTLORA_VERSION', '0.1.2' );
 define( 'POSTLORA_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'POSTLORA_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'POSTLORA_MANAGED_DEFAULT_ENDPOINT', 'https://postlora-api.kintlora.com' );
