@@ -4,7 +4,7 @@ Tags: ai chatbot, customer support, order tracking, ai support, returns
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.1.2
+Stable tag: 0.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -13,6 +13,16 @@ Multilingual AI chatbot for WooCommerce customer support and verified order trac
 == Description ==
 
 [Postlora for WooCommerce](https://kintlora.com/products/postlora) by Kintlora helps shoppers track orders, check store policies and reach a person in English, German, Japanese and Chinese. It works independently of the returns plugin.
+
+[Try the live interactive demo (no signup required)](https://wp-demo.kintlora.com/) | [Product overview & pricing](https://kintlora.com/products/postlora)
+
+= Built for live WooCommerce stores =
+
+* **Off by default**: Activating Postlora does not turn on AI or display a storefront widget until you choose and save a provider.
+* **Checkout-safe & page-cache safe**: Hidden on WooCommerce Checkout pages by default, scripts load with `defer`, and no user identity or nonces are written into cached HTML.
+* **Verified order privacy**: Requires logged-in order ownership, a WooCommerce order key, or a single-use 6-digit email OTP (plus optional Cloudflare Turnstile) before sharing any order or tracking details.
+* **$0 forever with your own API or Ollama (no account required)**: Connect OpenAI, Anthropic, Gemini, Mistral, DeepSeek, Groq, or self-hosted Ollama / llama.cpp / vLLM directly from WordPress — zero chat requests go through Kintlora servers.
+* **Optional Managed AI ($8/mo or $79/yr, up to 100 stores)**: Start with the free 1-store pilot (100 conversations/month); paid plan covers up to 100 stores with no monthly conversation quota (session and rate limits apply).
 
 = Order support =
 
@@ -73,7 +83,19 @@ Postlora handles tracking, policy questions and human handoff on its own. Add Ki
 
 Check that Postlora Managed AI is enabled for this store. If it shows Setup pending, select Retry setup in WooCommerce stores. Refresh the connection in WordPress, select Managed AI and check the data sharing box in Postlora. Save your settings and test again.
 
+== Screenshots ==
+
+1. Storefront chat widget answering verified order status and carrier tracking (WISMO) after 6-digit email OTP verification.
+2. Optional Kintlora integration rendering an item-level return confirmation card inside the storefront chat.
+3. WooCommerce -> Postlora AI Provider settings with Off default, free BYOM Cloud API, free self-hosted Ollama/vLLM, and optional Managed AI modes.
+4. Storefront Widget & Guardrails settings: hide-on-checkout toggle, WISMO/return actions, brand color picker, store policy context, and Fluent Support handoff.
+5. Local append-only audit log with authentication method, mode, event details, and one-click free CSV export.
+
 == Changelog ==
+
+= 0.1.3 =
+* Adds WordPress.org directory screenshots for the storefront chat widget, verified order tracking, optional returns flow, AI provider setup, guardrails, and local audit log.
+* Adds a live no-signup demo link and highlights checkout safety, page-cache safety, and verification guardrails at the top of the plugin description.
 
 = 0.1.2 =
 * Clarifies the WordPress.org plugin title, short description, and directory tags to highlight AI customer support chatbot, verified order tracking (WISMO), and BYOM / Ollama / Managed AI support.
